@@ -11,8 +11,9 @@ function seconds(time) {
   return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
 }
 
-// Builds { board(raid, mode, size), skipped } from the sheet's rows. Each board is fastest first, with tied times
-// sharing a rank. Rows typed by hand that don't match a raid, mode, team size or time are counted as skipped.
+// Builds { board(raid, mode, size), skipped } from the sheet's rows. Each board is a list of runs, fastest first:
+// players with the same time on the same day were one team, so they're one run, { rsns, time, date, rank }.
+// Separate runs with the same time share a rank. Rows typed by hand that don't match a raid, mode, team size or time are counted as skipped.
 function buildBoards(rows) {
   const boards = new Map();
   const id = (raid, mode, size) => [raid.id, mode, size].join('|');
@@ -25,17 +26,21 @@ function buildBoards(rows) {
     if (!mode || !size || !secs || !row.rsn) { skipped++; continue; }
     const at = id(raid, mode, size);
     if (!boards.has(at)) boards.set(at, []);
-    boards.get(at).push({ rsn: row.rsn, time: row.time.trim(), secs, date: row.date || '', size });
+    const date = String(row.date || '').trim(), board = boards.get(at);
+    const team = board.find(run => run.secs === secs && run.date === date);
+    if (team) team.rsns.push(row.rsn);
+    else board.push({ rsns: [row.rsn], time: row.time.trim(), secs, date, size });
   }
   for (const board of boards.values()) {
-    board.sort((a, b) => a.secs - b.secs || a.date.localeCompare(b.date) || a.rsn.localeCompare(b.rsn));
-    board.forEach((pb, k) => { pb.rank = k && board[k - 1].secs === pb.secs ? board[k - 1].rank : k + 1; });
+    board.forEach(run => run.rsns.sort((a, b) => a.localeCompare(b)));
+    board.sort((a, b) => a.secs - b.secs || a.date.localeCompare(b.date) || a.rsns[0].localeCompare(b.rsns[0]));
+    board.forEach((run, k) => { run.rank = k && board[k - 1].secs === run.secs ? board[k - 1].rank : k + 1; });
   }
   return { board: (raid, mode, size) => boards.get(id(raid, mode, size)) || [], skipped };
 }
 
-// Everyone holding the best time on a board (more than one when it's a tie).
-const holders = board => board.filter(pb => pb.rank === 1);
+// The runs holding the best time on a board (more than one when separate runs tie).
+const holders = board => board.filter(run => run.rank === 1);
 
 // The fastest time for a raid and mode at any team size: { time, size, holders }, or null with no times yet.
 function fastest(boards, raid, mode) {

@@ -1,34 +1,42 @@
 'use strict';
-// Made-up times by made-up players, shown until sheetUrl is set in config.js.
-// Each line: raid, mode, team size, then "player time" pairs.
+// Made-up times by made-up players, shown until sheetUrl is set in config.js. The times are believable for a
+// raiding clan (not world records) and land on the game's 0.6 second tick.
+// Each line: raid, mode, team size, then runs separated by ", ". A run is its players joined by "+" and its time,
+// so teammates share a time, as they would after a real raid.
 const DEMO = `
-Chambers of Xeric|Normal|1|Grave Danger 31:40.8, Soul Train 34:12.0, Wight Claw 41:05.4
-Chambers of Xeric|Normal|3|Soul Train 19:22.2, Bone Voyage 19:22.2, Grave Danger 21:10.8, Ghoul Runner 24:48.0
-Chambers of Xeric|Normal|5|Bone Voyage 16:03.6, Wraith Kelly 17:30.0
-Chambers of Xeric|Normal|24+|Ghoul Runner 13:55.2
-Chambers of Xeric|Challenge Mode|1|Grave Danger 52:18.6
-Chambers of Xeric|Challenge Mode|3|Soul Train 31:07.2, Grave Danger 33:45.0, Wraith Kelly 1:02:15.6
-Chambers of Xeric|Challenge Mode|5|Bone Voyage 27:41.4
-Theatre of Blood|Normal|2|Wraith Kelly 24:09.0
-Theatre of Blood|Normal|3|Soul Train 18:33.6, Wraith Kelly 19:01.2, Grave Danger 20:40.2
-Theatre of Blood|Normal|4|Wight Claw 17:12.6, Ghoul Runner 18:20.4
-Theatre of Blood|Normal|5|Bone Voyage 15:48.0, Soul Train 15:48.0, Wraith Kelly 16:30.6, Lich Please 17:02.4, Wight Claw 18:11.4, Ghoul Runner 19:36.0
-Theatre of Blood|Hard Mode|4|Soul Train 23:57.6, Bone Voyage 25:14.4
-Theatre of Blood|Hard Mode|5|Wraith Kelly 21:36.6
-Tombs of Amascut|Normal|1|Lich Please 22:45.0, Wight Claw 26:03.0
-Tombs of Amascut|Normal|2|Ghoul Runner 19:58.2
-Tombs of Amascut|Normal|4|Grave Danger 17:20.4, Lich Please 18:06.0
-Tombs of Amascut|Expert Mode|1|Grave Danger 25:31.2, Lich Please 28:49.8, Soul Train 30:00.6
-Tombs of Amascut|Expert Mode|3|Wraith Kelly 21:15.0, Bone Voyage 22:40.8
-Tombs of Amascut|Expert Mode|8|Ghoul Runner 19:27.0
-The Fractured Archive|Normal|2|Wraith Kelly 33:24.0
-The Fractured Archive|Normal|3|Grave Danger 26:51.6, Soul Train 28:08.4
-The Fractured Archive|Normal|5|Lich Please 21:18.6, Bone Voyage 22:57.0, Ghoul Runner 25:35.4
+Chambers of Xeric|Normal|1|Kiwi Sauce 24:51.6, Velvet Moth 27:18.0, Iron Fenrir 33:40.2
+Chambers of Xeric|Normal|2|Kiwi Sauce+Tanky Tim 19:12.6
+Chambers of Xeric|Normal|3|Velvet Moth+Mr Mantis+Lord Dunk 16:21.0, Kiwi Sauce+Tanky Tim+Purp Hunter 17:49.8
+Chambers of Xeric|Normal|5|Lord Dunk+Zaros Kid+Rngesus Pls+Velvet Moth+Mr Mantis 15:07.2
+Chambers of Xeric|Normal|11-15|Iron Fenrir+Zaros Kid+Dmg Taker 22:36.6
+Chambers of Xeric|Challenge Mode|1|Velvet Moth 48:12.0
+Chambers of Xeric|Challenge Mode|3|Kiwi Sauce+Mr Mantis+Lord Dunk 33:27.6, Velvet Moth+Tanky Tim+Purp Hunter 36:54.0
+Chambers of Xeric|Challenge Mode|5|Lord Dunk+Kiwi Sauce+Zaros Kid+Rngesus Pls+Mr Mantis 29:43.2
+Theatre of Blood|Normal|2|Mr Mantis+Lord Dunk 27:48.6
+Theatre of Blood|Normal|3|Kiwi Sauce+Velvet Moth+Tanky Tim 21:30.0, Purp Hunter+Dmg Taker+Iron Fenrir 24:57.0
+Theatre of Blood|Normal|4|Lord Dunk+Mr Mantis+Zaros Kid+Rngesus Pls 18:42.6
+Theatre of Blood|Normal|5|Kiwi Sauce+Velvet Moth+Lord Dunk+Mr Mantis+Tanky Tim 16:19.8, Zaros Kid+Rngesus Pls+Purp Hunter+Dmg Taker+Iron Fenrir 17:55.2
+Theatre of Blood|Hard Mode|4|Lord Dunk+Mr Mantis+Kiwi Sauce+Velvet Moth 25:03.6
+Theatre of Blood|Hard Mode|5|Kiwi Sauce+Velvet Moth+Lord Dunk+Mr Mantis+Zaros Kid 22:46.2
+Tombs of Amascut|Normal|1|Purp Hunter 23:12.6, Iron Fenrir 26:41.4, Dmg Taker 29:05.4
+Tombs of Amascut|Normal|2|Tanky Tim+Rngesus Pls 20:33.0
+Tombs of Amascut|Normal|4|Purp Hunter+Iron Fenrir+Dmg Taker+Zaros Kid 18:27.6
+Tombs of Amascut|Expert Mode|1|Kiwi Sauce 31:58.2, Velvet Moth 34:20.4
+Tombs of Amascut|Expert Mode|2|Mr Mantis+Lord Dunk 27:15.0
+Tombs of Amascut|Expert Mode|3|Kiwi Sauce+Velvet Moth+Tanky Tim 24:39.6
+Tombs of Amascut|Expert Mode|8|Lord Dunk+Mr Mantis+Zaros Kid+Rngesus Pls+Purp Hunter+Dmg Taker+Iron Fenrir+Tanky Tim 21:52.8
+The Fractured Archive|Normal|2|Kiwi Sauce+Velvet Moth 36:18.6
+The Fractured Archive|Normal|3|Lord Dunk+Mr Mantis+Zaros Kid 29:44.4
+The Fractured Archive|Normal|4|Kiwi Sauce+Velvet Moth+Tanky Tim+Rngesus Pls 26:10.2
+The Fractured Archive|Normal|5|Lord Dunk+Mr Mantis+Kiwi Sauce+Velvet Moth+Zaros Kid 23:37.8
 `.trim().split('\n').flatMap((line, n) => {
-  const [raid, mode, players, times] = line.split('|');
-  return times.split(', ').map((entry, k) => {
-    const cut = entry.lastIndexOf(' ');
-    const day = String(1 + (n * 5 + k * 3) % 28).padStart(2, '0');
-    return { rsn: entry.slice(0, cut), raid, mode, players, time: entry.slice(cut + 1), date: `2026-11-${day}` };
+  const [raid, mode, players, runs] = line.split('|');
+  // Spread the dates over the last two months, and keep Fractured Archive runs after its October 20 release.
+  const start = Date.parse(raid === 'The Fractured Archive' ? '2026-10-24' : '2026-10-03');
+  return runs.split(', ').flatMap((run, k) => {
+    const cut = run.lastIndexOf(' ');
+    const days = (n * 13 + k * 17) % Math.floor((Date.parse('2026-12-16') - start) / 864e5);
+    const date = new Date(start + days * 864e5).toISOString().slice(0, 10);
+    return run.slice(0, cut).split('+').map(rsn => ({ rsn, raid, mode, players, time: run.slice(cut + 1), date }));
   });
 });

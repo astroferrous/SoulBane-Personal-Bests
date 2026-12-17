@@ -89,7 +89,7 @@ th { text-align: left; font-weight: 700; }
 .records .size { width: 84px; } .records .time { width: 68px; }
 .records td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid #2b241c; }
 .records .size { color: var(--muted); white-space: nowrap; }
-.records .rsn { white-space: nowrap; }
+.records td:nth-child(2) { font-size: 17px; }
 .records .time { color: var(--yellow); text-align: right; white-space: nowrap; }
 .empty { margin: 8px 0 0; color: var(--muted); }
 

@@ -27,7 +27,9 @@ const dateText = date => {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T12:00:00') : null;
   return day && !isNaN(day) ? day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : date;
 };
-const names = list => list.map((pb, k) => [k ? (k === list.length - 1 ? ' and ' : ', ') : '', h('span', { class: 'rsn' }, pb.rsn)]);
+// Names as "A, B and C", from a list of runs. Separate runs that tie are split with "/".
+const names = runs => runs.map((run, r) => [r ? ' / ' : '',
+  run.rsns.map((rsn, k) => [k ? (k === run.rsns.length - 1 ? ' and ' : ', ') : '', h('span', { class: 'rsn' }, rsn)])]);
 
 // ------------------------------------------------------------ Hall of Fame
 function hallPage(boards) {
@@ -69,7 +71,7 @@ function raidsPage(boards, [raidId, modeId]) {
         h('table', {},
           h('thead', {}, h('tr', {}, ['Rank', 'Player', 'Time', 'Date'].map(t => h('th', { class: t.toLowerCase() }, t)))),
           h('tbody', {}, boards.board(raid, mode, size).map(pb => h('tr', { class: pb.rank <= 3 ? 'top-' + pb.rank : null },
-            h('td', { class: 'rank' }, String(pb.rank)), h('td', { class: 'rsn' }, pb.rsn),
+            h('td', { class: 'rank' }, String(pb.rank)), h('td', { class: 'rsn' }, names([pb])),
             h('td', { class: 'time' }, pb.time), h('td', { class: 'date' }, dateText(pb.date)))))))))
       : h('p', { class: 'panel note' }, `No times yet for ${raid.name}${mode === 'Normal' ? '' : ': ' + mode}. `, h('a', { href: '#submit' }, 'Submit the first one.')),
     filled.length > 0 && open.length > 0 && h('p', { class: 'open-sizes' }, 'No times yet: ' + open.map(sizeText).join(', ')));
