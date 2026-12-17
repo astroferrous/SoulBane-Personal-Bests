@@ -1,0 +1,136 @@
+'use strict';
+// The pages: Hall of Fame, Raids and How to submit. To add Bosses or Skilling Bosses later, add a tab here.
+
+const TABS = [
+  ['hall', 'Hall of Fame', hallPage],
+  ['raids', 'Raids', raidsPage],
+  ['submit', 'How to submit', submitPage],
+];
+const $ = selector => document.querySelector(selector);
+
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === false || value == null) continue;
+    if (name === 'class') node.className = value;
+    else if (name === 'color') node.style.setProperty('--raid', value);
+    else node.setAttribute(name, value === true ? '' : value);
+  }
+  node.append(...children.flat(Infinity).filter(c => c != null && c !== false && c !== ''));
+  return node;
+}
+
+const slug = mode => mode.toLowerCase().split(' ')[0];   // normal, challenge, hard, expert
+const sizeText = size => (size === '1' ? 'Solo' : size + ' players');
+const raidLink = (raid, mode) => `#raids/${raid.id}/${slug(mode)}`;
+const dateText = date => {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T12:00:00') : null;
+  return day && !isNaN(day) ? day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : date;
+};
+const names = list => list.map((pb, k) => [k ? (k === list.length - 1 ? ' and ' : ', ') : '', h('span', { class: 'rsn' }, pb.rsn)]);
+
+// ------------------------------------------------------------ Hall of Fame
+function hallPage(boards) {
+  return h('div', { class: 'hall' }, RAIDS.map(raid => {
+    const best = fastest(boards, raid, 'Normal');
+    const sizes = raid.sizes.filter(size => raid.modes.some(mode => boards.board(raid, mode, size).length));
+    return h('section', { class: 'panel trophy', color: raid.color },
+      h('h2', {}, raid.name),
+      alcove(raid, sizes.length > 0),
+      h('div', { class: 'plaque' }, best
+        ? [h('span', { class: 'big-time' }, best.time), h('span', {}, names(best.holders)), h('small', {}, 'Fastest time · ' + sizeText(best.size))]
+        : [h('span', { class: 'big-time none' }, 'Unclaimed'), h('small', {}, raid.modes.length > 1 ? 'No Normal times yet' : 'No times yet')]),
+      raid.modes.map(mode => {
+        const rows = sizes.map(size => [size, holders(boards.board(raid, mode, size))]).filter(([, top]) => top.length);
+        return h('div', { class: 'records' },
+          h('h3', {}, h('a', { href: raidLink(raid, mode) }, raid.modes.length > 1 ? mode : 'Records by team size')),
+          rows.length ? h('table', {},
+            h('thead', { class: 'sr-only' }, h('tr', {}, [['size', 'Team size'], ['player', 'Player'], ['time', 'Time']].map(([c, t]) => h('th', { class: c }, t)))),
+            h('tbody', {}, rows.map(([size, top]) => h('tr', {},
+              h('td', { class: 'size' }, sizeText(size)), h('td', {}, names(top)), h('td', { class: 'time' }, top[0].time)))))
+            : h('p', { class: 'empty' }, 'No times yet.'));
+      }));
+  }));
+}
+
+// ------------------------------------------------------------ Raids
+function raidsPage(boards, [raidId, modeId]) {
+  const raid = RAIDS.find(r => r.id === raidId) || RAIDS[0];
+  const mode = raid.modes.find(m => slug(m) === modeId) || raid.modes[0];
+  const filled = raid.sizes.filter(size => boards.board(raid, mode, size).length);
+  const open = raid.sizes.filter(size => !filled.includes(size));
+  const chip = (label, href, on, color) => h('a', { class: 'chip', href, color, 'aria-current': on ? 'true' : null }, label);
+  return h('div', { color: raid.color, class: 'raids' },
+    h('div', { class: 'chips' }, RAIDS.map(r => chip(r.name, raidLink(r, r.modes[0]), r === raid, r.color))),
+    raid.modes.length > 1 && h('div', { class: 'chips modes' }, raid.modes.map(m => chip(m, raidLink(raid, m), m === mode))),
+    filled.length
+      ? h('div', { class: 'boards' }, filled.map(size => h('section', { class: 'panel board' },
+        h('h2', {}, sizeText(size)),
+        h('table', {},
+          h('thead', {}, h('tr', {}, ['Rank', 'Player', 'Time', 'Date'].map(t => h('th', { class: t.toLowerCase() }, t)))),
+          h('tbody', {}, boards.board(raid, mode, size).map(pb => h('tr', { class: pb.rank <= 3 ? 'top-' + pb.rank : null },
+            h('td', { class: 'rank' }, String(pb.rank)), h('td', { class: 'rsn' }, pb.rsn),
+            h('td', { class: 'time' }, pb.time), h('td', { class: 'date' }, dateText(pb.date)))))))))
+      : h('p', { class: 'panel note' }, `No times yet for ${raid.name}${mode === 'Normal' ? '' : ': ' + mode}. `, h('a', { href: '#submit' }, 'Submit the first one.')),
+    filled.length > 0 && open.length > 0 && h('p', { class: 'open-sizes' }, 'No times yet: ' + open.map(sizeText).join(', ')));
+}
+
+// ------------------------------------------------------------ How to submit
+function submitPage() {
+  return h('div', { class: 'submit' },
+    h('section', { class: 'panel' },
+      h('h2', {}, 'Submit a PB'),
+      h('ol', {},
+        h('li', {}, 'Take a screenshot that shows your time, the team size and your RSN.'),
+        h('li', {}, 'In the clan Discord, type ', h('code', {}, '/pb'), ' and pick the raid.'),
+        h('li', {}, 'Fill in the team size and the time exactly as the game shows it, such as ', h('code', {}, '14:28.8'), '.'),
+        h('li', {}, 'Attach the screenshot. The first time, fill in your RSN too. The bot remembers it after that.')),
+      h('p', {}, 'A mod checks the screenshot, and the bot pings you with the result. Approved times show here within a couple of minutes. If yours is rejected, the ping says why, and you can fix it and submit again.')),
+    h('section', { class: 'panel' },
+      h('h2', {}, 'What counts'),
+      h('ul', {},
+        h('li', {}, 'Each raid, mode and team size is its own PB.'),
+        h('li', {}, 'Only your fastest time is kept for each one.'),
+        h('li', {}, 'Everyone in a team submits their own time. Teammates with the same time share the record.'),
+        h('li', {}, 'Chambers teams of 11 or more are grouped as 11-15, 16-23 and 24+, as the game does.'),
+        h('li', {}, 'Entry Mode and Practice Mode don\'t count.'))));
+}
+
+// ------------------------------------------------------------ putting it together
+let latest = null;
+
+function show() {
+  const [tabId, ...rest] = location.hash.slice(1).split('/');
+  const [id, label, page] = TABS.find(tab => tab[0] === tabId) || TABS[0];
+  document.title = label + ' · SoulBane Personal Bests';
+  for (const link of document.querySelectorAll('.tabs a')) {
+    if (link.dataset.tab === id) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+  clearAlcoves();
+  $('#view').replaceChildren(page === submitPage ? submitPage()
+    : latest?.boards ? page(latest.boards, rest)
+    : h('p', { class: 'panel note' }, latest ? 'The times couldn\'t be loaded. Try again in a minute.' : 'Loading times…'));
+  showStatus();
+}
+
+function showStatus() {
+  const { boards, status } = latest || {};
+  const at = status?.at && new Date(status.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('.status').replaceChildren(...[
+    status?.demo && h('span', { class: 'demo' }, 'Sample times by made-up players. Real ones show once the PB sheet is connected.'),
+    status?.error && h('span', { class: 'error' }, `Couldn't reach the PB sheet (${status.error}).${at ? ` Showing the times from ${at}.` : ''}`),
+    !status?.error && at && h('span', {}, 'Updated ' + at),
+    boards?.skipped > 0 && h('span', { class: 'error' }, `${boards.skipped} ${boards.skipped === 1 ? 'row' : 'rows'} on the PB sheet couldn't be read. Check the raid, mode, team size and time.`),
+  ].filter(Boolean));
+}
+
+$('.tabs').append(...TABS.map(([id, label]) => h('a', { href: '#' + id, 'data-tab': id }, label)));
+addEventListener('hashchange', show);
+show();
+let drawn = '';
+watchTimes((boards, status) => {
+  latest = { boards, status };
+  // Redraw only when a time changed, so a refresh never interrupts someone reading.
+  const now = boards ? JSON.stringify(RAIDS.map(r => r.modes.map(m => r.sizes.map(s => boards.board(r, m, s))))) : 'none';
+  if (now === drawn) showStatus(); else { drawn = now; show(); }
+});

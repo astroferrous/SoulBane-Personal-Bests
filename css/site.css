@@ -1,0 +1,135 @@
+/* RuneLite client fonts. */
+@font-face { font-family: "RuneScape"; font-weight: 400; src: url("../assets/fonts/runescape.ttf") format("truetype"); }
+@font-face { font-family: "RuneScape"; font-weight: 700; src: url("../assets/fonts/runescape-bold.ttf") format("truetype"); }
+
+/* An in-game look: beveled stone interface frames and game-colored text, in a dark hall. --raid is each raid's color. */
+:root {
+  --stone: #3e3529;
+  --stone-dark: #2b241c;
+  --stone-light: #5a4e3d;
+  --bevel-hi: #7a6c53;
+  --bevel-lo: #241e16;
+  --yellow: #ffff00;
+  --orange: #ff981f;
+  --white: #ffffff;
+  --muted: #c8bca4;
+  --gold: #ffd75e;
+  --silver: #d7dde3;
+  --bronze: #e09a5c;
+  --raid: var(--orange);
+}
+* { box-sizing: border-box; }
+html { background: #12100d; }
+body {
+  margin: 0; min-height: 100vh; color: var(--white);
+  font: 400 19px/1.25 RuneScape, Verdana, sans-serif;
+  text-shadow: 1px 1px 0 #000;
+  background:
+    linear-gradient(180deg, #0000 0, #12100d 620px),
+    linear-gradient(#0d0b09 3px, #0000 3px) 0 0 / 100% 24px,
+    linear-gradient(90deg, #0d0b09 3px, #0000 3px) 0 0 / 48px 48px,
+    #1d1915;
+}
+a { color: var(--orange); }
+a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+h1, h2, h3 { font-weight: 700; margin: 0; line-height: 1.05; }
+main { max-width: 1320px; margin: 0 auto; padding: 0 14px 30px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.panel, .tabs a, .chip {
+  border: 3px solid; border-color: var(--bevel-hi) var(--bevel-lo) var(--bevel-lo) var(--bevel-hi);
+  outline: 2px solid #0b0907;
+}
+.panel {
+  background: linear-gradient(#0000, #0002), var(--stone);
+  box-shadow: inset 0 0 0 2px #17130e, inset 0 0 0 3px #5b4f3d, 0 8px 20px rgba(0, 0, 0, .6);
+}
+
+/* ------------------------------------------------------------ header and tabs */
+.masthead { display: flex; align-items: center; justify-content: center; gap: 20px; padding: 22px 12px 8px; }
+.masthead img { image-rendering: pixelated; filter: drop-shadow(3px 3px 0 #000); }
+.masthead h1 { font-size: clamp(32px, 5.4vw, 58px); color: var(--orange); text-shadow: 3px 3px 0 #000; }
+.tagline { margin: 4px 0 0; color: var(--yellow); font-size: 21px; }
+.tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 12px 0 14px; padding: 0 10px; }
+.tabs a, .chip {
+  font-weight: 700; padding: 6px 16px; text-decoration: none; color: var(--yellow);
+  background: linear-gradient(var(--stone-light), #463c2f);
+}
+.tabs a:hover, .chip:hover { color: var(--orange); }
+.tabs a[aria-current], .chip[aria-current] {
+  color: var(--orange); background: #2e2720; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+}
+.status { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; min-height: 24px; margin-bottom: 12px; color: var(--muted); font-size: 16px; text-align: center; }
+.status .error { color: #ff8a7a; }
+.status .demo { color: #7fe9ff; }
+.panel.note { padding: 18px; margin: 0; text-align: center; }
+
+/* ------------------------------------------------------------ Hall of Fame */
+.hall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.trophy { padding: 8px 8px 12px; }
+.trophy h2 { padding: 6px 4px 9px; font-size: 25px; text-align: center; color: var(--raid); filter: brightness(1.25); }
+.alcove-holder { overflow: hidden; display: flex; justify-content: center; border: 2px solid #0b0907; background: #191612; }
+.alcove { flex: none; display: block; image-rendering: pixelated; }
+.plaque {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 104px; justify-content: center;
+  margin: -12px 10px 4px; padding: 10px 14px; text-align: center; color: #2a1a02; text-shadow: none;
+  background: linear-gradient(#f0c95a, #b9852a); border: 3px solid; border-color: #ffe9a3 #7a5312 #7a5312 #ffe9a3; outline: 2px solid #0b0907;
+}
+.plaque .rsn { font-weight: 700; font-size: 21px; }
+.plaque small { font-size: 16px; }
+.big-time { font-weight: 700; font-size: 38px; line-height: 1; }
+.big-time.none { font-size: 27px; }
+.records { padding: 10px 4px 0; }
+.records h3 { font-size: 20px; padding-bottom: 5px; border-bottom: 1px solid #1a1510; box-shadow: 0 1px 0 #5b4f3d; }
+.records h3 a { color: var(--orange); text-decoration: none; }
+.records h3 a:hover { text-decoration: underline; }
+.records table { table-layout: fixed; }
+.records .size { width: 84px; } .records .time { width: 68px; }
+.records td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid #2b241c; }
+.records .size { color: var(--muted); white-space: nowrap; }
+.records .rsn { white-space: nowrap; }
+.records .time { color: var(--yellow); text-align: right; white-space: nowrap; }
+.empty { margin: 8px 0 0; color: var(--muted); }
+
+/* ------------------------------------------------------------ Raids */
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.chips:not(.modes) .chip { box-shadow: inset 0 -4px 0 var(--raid); padding-bottom: 10px; }
+.modes .chip { font-size: 17px; padding: 4px 12px; }
+.boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); gap: 18px; align-items: start; margin-top: 20px; }
+.board { padding: 12px 14px 14px; }
+.board h2 { font-size: 25px; margin-bottom: 8px; color: var(--raid); filter: brightness(1.25); }
+.board th { color: var(--orange); font-size: 17px; padding: 4px 6px; border-bottom: 2px solid #1a1510; }
+.board td { padding: 6px; border-bottom: 1px solid #2b241c; }
+.board .rank { width: 48px; }
+.board .time { text-align: right; white-space: nowrap; }
+.board td.time { color: var(--yellow); }
+.board .date { text-align: right; white-space: nowrap; width: 116px; }
+.board td.date { color: var(--muted); font-size: 16px; }
+.top-1 .rank, .top-1 .rsn { color: var(--gold); font-weight: 700; }
+.top-2 .rank, .top-2 .rsn { color: var(--silver); font-weight: 700; }
+.top-3 .rank, .top-3 .rsn { color: var(--bronze); font-weight: 700; }
+.open-sizes { margin: 18px 0 0; text-align: center; color: var(--muted); }
+
+/* ------------------------------------------------------------ How to submit */
+.submit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 18px; align-items: start; }
+.submit .panel { padding: 18px 22px; }
+.submit h2 { font-size: 27px; color: var(--orange); }
+.submit ol, .submit ul { margin: 12px 0; padding-left: 24px; }
+.submit li { margin-bottom: 8px; }
+.submit li::marker { color: var(--yellow); }
+.submit p { margin: 0; color: var(--muted); }
+code { font: inherit; color: var(--yellow); }
+
+footer { padding: 18px; text-align: center; color: var(--muted); font-size: 16px; }
+
+@media (max-width: 1180px) { .hall { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .hall { grid-template-columns: minmax(0, 1fr); }
+  .masthead { gap: 12px; }
+  .masthead img { width: 64px; height: 64px; }
+  .tabs a { padding: 6px 11px; }
+  .board { padding: 10px; }
+  .board .date { width: auto; }
+}

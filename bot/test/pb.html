@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>PB bot tests</title>
+<style>body{font:14px/1.4 system-ui,sans-serif;margin:20px;background:#111;color:#ddd}.ok{color:#7d7}.bad{color:#f77}pre{white-space:pre-wrap}</style>
+<h1>PB bot tests</h1>
+<pre id="out">Running…</pre>
+<script type="module">
+// Runs the real worker.js and pb-sheet.gs against a pretend Discord server and a pretend PB sheet.
+const { default: worker } = await import('../worker.js?v=' + Date.now());   // always the latest file, never a cached copy
+
+const out = [];
+let failures = 0;
+const check = (name, pass, detail = '') => { out.push((pass ? '✔ ' : '✘ ') + name + (pass ? '' : '  → ' + detail)); if (!pass) failures++; };
+
+// ---------------------------------------------------------------- a pretend Google Sheet
+// Like Sheets, a cell that isn't set to plain text turns things like 14:28.8 and 11-15 into something else.
+function Sheet(name) { this.name = name; this.d = []; this.text = new Set(); }
+Sheet.prototype = {
+  cell(r, c) { return (this.d[r - 1] || [])[c - 1] ?? ''; },
+  getMaxRows: () => 50,
+  getLastRow() { let n = this.d.length; while (n > 0 && !(this.d[n - 1] || []).some(v => v !== '' && v != null)) n--; return n; },
+  setFrozenRows() {},
+  getRange(r0, c0, nr = 1, nc = 1) {
+    const s = this;
+    const grid = () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => s.cell(r0 + i, c0 + j)));
+    const range = {
+      getDisplayValues: () => grid().map(r => r.map(v => (v instanceof Date ? 'date' : String(v)))),
+      getValue: () => s.cell(r0, c0),
+      setValue(v) { return range.setValues([[v]]); },
+      setValues(v) {
+        v.forEach((row, i) => row.forEach((x, j) => {
+          while (s.d.length < r0 + i) s.d.push([]);
+          if (typeof x === 'string' && x.startsWith('=')) s.formulaWritten = true;
+          if (typeof x === 'string' && x.startsWith("'")) x = x.slice(1);
+          else if (typeof x === 'string' && /^\d+[:-]\d/.test(x) && !s.text.has((r0 + i) + ',' + (c0 + j))) x = 'CONVERTED ' + x;
+          s.d[r0 + i - 1][c0 + j - 1] = x;
+        }));
+        return range;
+      },
+      setNumberFormat(f) {
+        for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) s.text[f === '@' ? 'add' : 'delete']((r0 + i) + ',' + (c0 + j));
+        return range;
+      },
+      setFontWeight() { return range; },
+    };
+    return range;
+  },
+};
+const tabs = {};
+const book = { getSheetByName: n => tabs[n] || null, insertSheet: n => (tabs[n] = new Sheet(n)) };
+const props = { BOT_SECRET: 'sheet secret phrase' };
+const gsEnv = {
+  SpreadsheetApp: { getActive: () => book, flush() {} },
+  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null }) },
+  Utilities: { sleep() {}, formatDate: d => d.toISOString().slice(0, 10) },
+  Session: { getScriptTimeZone: () => 'UTC' },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
+};
+const gs = await (await fetch('../pb-sheet.gs', { cache: 'no-store' })).text();
+const source = await (await fetch('../worker.js', { cache: 'no-store' })).text(), ps = await (await fetch('../register-commands.ps1', { cache: 'no-store' })).text();
+const config = await (await fetch('../../js/config.js', { cache: 'no-store' })).text();
+const script = new Function(...Object.keys(gsEnv), gs + '\nreturn { doGet, doPost };')(...Object.values(gsEnv));
+const site = () => JSON.parse(script.doGet().text);
+const empty = site();
+
+// ---------------------------------------------------------------- a pretend Discord
+const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+const toHex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const env = {
+  DISCORD_APPLICATION_ID: '111', DISCORD_PUBLIC_KEY: toHex(await crypto.subtle.exportKey('raw', keys.publicKey)),
+  DISCORD_BOT_TOKEN: 'bot-token', REVIEW_CHANNEL_ID: '900', MOD_ROLE_ID: 'r-mod',
+  SHEET_URL: 'https://script.test/pbs', SHEET_SECRET: 'sheet secret phrase', SITE_URL: 'https://pbs.test/',
+};
+let calls = [], nextId = 5000, refusePings = false;
+window.fetch = async (url, opts = {}) => {
+  url = String(url);
+  if (url.startsWith('https://cdn.test/')) return new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }));
+  if (url === env.SHEET_URL) { calls.push({ sheet: JSON.parse(opts.body).action }); return new Response(script.doPost({ postData: { contents: opts.body } }).text); }
+  if (url.startsWith('https://discord.com/api/v10')) {
+    const path = url.slice('https://discord.com/api/v10'.length);
+    let payload = null, file = false;
+    if (opts.body instanceof FormData) { payload = JSON.parse(opts.body.get('payload_json')); file = !!opts.body.get('files[0]'); }
+    else if (opts.body) payload = JSON.parse(opts.body);
+    calls.push({ method: opts.method, path, payload, file });
+    if (path.includes('/reactions/')) return new Response(null, { status: 204 });
+    if (payload?.message_reference && refusePings) return new Response('{"message": "Missing Permissions"}', { status: 403 });
+    if (path === '/users/@me') return new Response(JSON.stringify({ username: 'SoulBane PBs' }));
+    if (opts.method === 'POST' && path.startsWith('/channels/')) return new Response(JSON.stringify({ id: String(nextId++) }));
+    return new Response(JSON.stringify({ id: 'x' }));
+  }
+  throw new Error('unexpected fetch ' + url);
+};
+async function send(interaction) {
+  const body = JSON.stringify(interaction), ts = String(Math.floor(Date.now() / 1000));
+  const sig = toHex(await crypto.subtle.sign('Ed25519', keys.privateKey, new TextEncoder().encode(ts + body)));
+  const waits = [];
+  calls = [];
+  const res = await worker.fetch(new Request('https://bot.test/', { method: 'POST', headers: { 'X-Signature-Ed25519': sig, 'X-Signature-Timestamp': ts }, body }), env, { waitUntil: p => waits.push(p) });
+  await Promise.all(waits);
+  return { body: await res.json(), calls };
+}
+const member = (id, roles = [], perms = '0', nick = null) => ({ user: { id, username: 'user' + id, global_name: 'Player ' + id }, nick, roles, permissions: perms });
+let nextSub = 1000;
+const pb = (m, raid, players, time, extra = {}) => {
+  const id = String(++nextSub);
+  return send({ type: 2, id, token: 'tok' + id, guild_id: 'g1', channel_id: '700', member: extra.dm ? undefined : m, data: { name: 'pb',
+    options: [{ name: 'raid', value: raid }, { name: 'players', value: players }, { name: 'time', value: time }, { name: 'screenshot', value: 'a1' },
+      ...(extra.rsn ? [{ name: 'rsn', value: extra.rsn }] : []), ...(extra.note ? [{ name: 'note', value: extra.note }] : [])],
+    resolved: { attachments: { a1: { id: 'a1', filename: 'pb.png', content_type: extra.type || 'image/png', url: 'https://cdn.test/pb.png' } } } } });
+};
+const posted = (r, channel) => r.calls.find(c => c.method === 'POST' && c.path === `/channels/${channel}/messages`);
+const refOf = r => posted(r, 900).payload.components[0].components[0].custom_id.replace('approve:', '');
+const press = (m, custom) => send({ type: 3, id: '2', token: 'tokB', guild_id: 'g1', channel_id: '900', member: m, message: { embeds: [{ title: 'x', fields: [] }] }, data: { custom_id: custom } });
+const reject = (m, ref, reason) => send({ type: 5, id: '3', token: 'tokC', guild_id: 'g1', channel_id: '900', member: m, message: { embeds: [{ title: 'x', fields: [] }] },
+  data: { custom_id: 'rejectreason:' + ref, components: [{ components: [{ custom_id: 'reason', value: reason }] }] } });
+const reply = r => r.calls.filter(c => c.method === 'PATCH' && c.path.includes('@original')).at(-1)?.payload?.content || '';
+const warning = r => r.calls.find(c => c.method === 'POST' && c.path.startsWith('/webhooks/'))?.payload.content || '';
+const receiptEdit = r => r.calls.find(c => c.method === 'PATCH' && c.path.startsWith('/channels/700/messages/'))?.payload.content || '';
+const ping = r => r.calls.find(c => c.payload?.message_reference)?.payload;
+
+// ---------------------------------------------------------------- submitting
+check('The website can read the sheet before it has any tabs', empty.ok && empty.pbs.length === 0, JSON.stringify(empty));
+const ann = member('201', [], '0', 'Ann'), bob = member('202'), mod = member('300', ['r-mod'], '0', 'Mod Mo');
+let r = await pb(ann, 'cox-cm', 3, '28:14.40');
+check('First /pb without an RSN asks for it, and posts nothing', reply(r).includes('doesn\'t know your RSN') && !posted(r, 700), reply(r));
+r = await pb(ann, 'cox-cm', 3, '28:14.40', { rsn: 'Ann_Chovy', note: '=HYPERLINK("x")' });
+check('/pb answers privately straight away', r.body.type === 5 && r.body.data.flags === 64);
+check('The player is told it was sent', reply(r).startsWith('✅ Sent **Chambers of Xeric: Challenge Mode (3 players)** in **28:14.4** for review as **Ann Chovy**'), reply(r));
+check('A receipt with the screenshot is posted where they submitted, pinging no one', posted(r, 700)?.file && posted(r, 700).payload.allowed_mentions.parse.length === 0);
+const fields = Object.fromEntries(posted(r, 900).payload.embeds[0].fields.map(f => [f.name, f.value]));
+check('Mods see the screenshot, RSN, time and team size', posted(r, 900).file && fields.RSN === 'Ann Chovy' && fields.Time === '**28:14.4**' && fields['Team size'] === '3 players' && fields['Their PB now'] === 'None yet', JSON.stringify(fields));
+check('Button IDs fit Discord\'s 100 characters', ('rejectreason:' + '9'.repeat(20) + ':' + '9'.repeat(20) + ':' + '9'.repeat(20)).length <= 100);
+check('The submission is on the private tab as Pending', tabs.Submissions.d[1][10] === 'Pending' && tabs.Submissions.d[1][8] === '28:14.4', JSON.stringify(tabs.Submissions.d[1]));
+check('A formula in the note is stored as plain text', !tabs.Submissions.formulaWritten);
+check('Nothing is on the website before a mod approves', site().pbs.length === 0);
+const first = refOf(r);
+
+for (const [time, why] of [['1428', 'no colon'], ['14:75', '75 seconds'], ['fast', 'words'], ['0:20', 'under a minute'], ['9:00:00', 'nine hours']]) {
+  r = await pb(ann, 'tob', 3, time);
+  check(`A time that can't be right is refused (${why})`, reply(r).includes('Type the time') && !posted(r, 700), reply(r));
+}
+r = await pb(ann, 'tob', 6, '15:00');
+check('A team too big for the raid is refused', reply(r).includes('Theatre of Blood is for 1 to 5 players'), reply(r));
+r = await pb(ann, 'tob', 3, '15:00', { type: 'application/pdf' });
+check('A file that isn\'t an image is refused', reply(r).includes('has to be an image'), reply(r));
+r = await pb(ann, 'tob', 3, '15:00', { rsn: 'bad@name!' });
+check('An impossible RSN is refused', reply(r).includes('can\'t be an RSN'), reply(r));
+r = await pb(ann, 'tob', 3, '15:00', { dm: true });
+check('/pb in a DM is refused', reply(r).includes('not in a DM'), reply(r));
+
+// ---------------------------------------------------------------- approving
+r = await press(bob, 'approve:' + first);
+check('Players can\'t approve', r.body.data?.content.includes('Only mods') && site().pbs.length === 0, JSON.stringify(r.body));
+r = await press(mod, 'approve:' + first);
+check('Approving puts the PB on the website', JSON.stringify(site().pbs) === JSON.stringify([{ rsn: 'Ann Chovy', raid: 'Chambers of Xeric', mode: 'Challenge Mode', players: '3', time: '28:14.4', date: new Date().toISOString().slice(0, 10) }]), JSON.stringify(site().pbs));
+check('The website never gets Discord IDs', !script.doGet().text.includes('201'));
+check('The receipt says approved, and that it\'s the clan record', receiptEdit(r).startsWith('✅ **Ann Chovy**\'s PB was approved') && receiptEdit(r).includes('Clan record!'), receiptEdit(r));
+check('The receipt gets a ghost and a trophy', r.calls.filter(c => c.path?.includes('/reactions/')).length === 2);
+check('The player is pinged with the result and the site link', ping(r)?.allowed_mentions.users.join() === '201' && ping(r).content.includes('was approved') && ping(r).content.includes('https://pbs.test/'), JSON.stringify(ping(r)));
+r = await press(mod, 'approve:' + first);
+check('Approving twice is refused', warning(r).includes('already approved by Mod Mo') && site().pbs.length === 1, warning(r));
+
+r = await pb(ann, 'cox-cm', 3, '28:14.4');
+check('The same time again is refused, with the RSN remembered', reply(r).includes('Ann Chovy already has 28:14.4'), reply(r));
+r = await pb(ann, 'cox-cm', 3, '27:00.6');
+const faster = refOf(r);
+check('Mods see the player\'s current PB', posted(r, 900).payload.embeds[0].fields.some(f => f.name === 'Their PB now' && f.value === '28:14.4'));
+r = await pb(ann, 'cox-cm', 3, '27:30');
+const slower = refOf(r);
+r = await press(mod, 'approve:' + faster);
+check('A faster time replaces the old one', site().pbs.length === 1 && site().pbs[0].time === '27:00.6' && ping(r).content.includes('(was 28:14.4)'), JSON.stringify(site().pbs));
+r = await press(mod, 'approve:' + slower);
+check('A waiting time that has since been beaten can\'t be approved', warning(r).includes('now has 27:00.6') && site().pbs[0].time === '27:00.6', warning(r));
+r = await pb(ann, 'cox-cm', 4, '29:00');
+await press(mod, 'approve:' + refOf(r));
+check('Another team size is a separate PB', site().pbs.length === 2);
+r = await pb(bob, 'cox-cm', 3, '30:00', { rsn: 'Bob' });
+r = await press(mod, 'approve:' + refOf(r));
+check('A slower player\'s PB isn\'t called a record', site().pbs.length === 3 && !receiptEdit(r).includes('record'), receiptEdit(r));
+for (const [n, size] of [[12, '11-15'], [20, '16-23'], [40, '24+']]) {
+  r = await pb(bob, 'cox', n, '1:02:15.6');
+  await press(mod, 'approve:' + refOf(r));
+  check(`A Chambers team of ${n} goes under ${size}, kept as plain text`, site().pbs.at(-1).players === size && site().pbs.at(-1).time === '1:02:15.6', JSON.stringify(site().pbs.at(-1)));
+}
+
+// ---------------------------------------------------------------- rejecting
+r = await pb(bob, 'tfa', 5, '19:44.4');
+const bad = refOf(r), count = site().pbs.length;
+r = await press(mod, 'reject:' + bad);
+check('Reject asks the mod for a reason', r.body.type === 9 && r.body.data.custom_id === 'rejectreason:' + bad, JSON.stringify(r.body));
+r = await reject(bob, bad, 'sneaky');
+check('Players can\'t reject', r.body.data?.content.includes('Only mods'));
+r = await reject(mod, bad, 'The team size isn\'t visible.');
+check('The player is pinged with the reason, which is on the receipt too', ping(r)?.content.includes('wasn\'t approved: The team size isn\'t visible.') && ping(r).allowed_mentions.users.join() === '202' && receiptEdit(r).includes('Reason: The team size isn\'t visible.'), JSON.stringify(ping(r)));
+check('A rejected PB never reaches the website', site().pbs.length === count && tabs.Submissions.d.at(-1)[10] === 'Rejected' && tabs.Submissions.d.at(-1)[13] === 'The team size isn\'t visible.');
+check('A rejected receipt gets no reactions', !r.calls.some(c => c.path?.includes('/reactions/')));
+r = await pb(bob, 'tfa', 5, '19:44.4');
+check('They can submit it again after a rejection', reply(r).startsWith('✅'), reply(r));
+refusePings = true;
+r = await press(mod, 'approve:' + refOf(r));
+check('If the ping fails, the approval stands and the mod is told', site().pbs.length === count + 1 && warning(r).includes('couldn\'t ping the player'), warning(r));
+refusePings = false;
+
+// ---------------------------------------------------------------- settings
+r = await pb(ann, 'toa-expert', 2, '25:00');
+const waiting = refOf(r);
+await press(member('301', [], String(0x8)), 'approve:' + waiting);
+check('Server admins can review without the mod role', site().pbs.at(-1).raid === 'Tombs of Amascut');
+const unsigned = await worker.fetch(new Request('https://bot.test/', { method: 'POST', headers: { 'X-Signature-Ed25519': '00'.repeat(64), 'X-Signature-Timestamp': '1' }, body: '{"type":1}' }), env, { waitUntil() {} });
+check('Unsigned requests are refused', unsigned.status === 401, unsigned.status);
+r = await send({ type: 1 });
+check('Discord PING gets PONG', r.body.type === 1, JSON.stringify(r.body));
+props.BOT_SECRET = 'other';
+r = await pb(ann, 'tob', 2, '20:00');
+check('A wrong secret is refused', reply(r).includes('isn\'t allowed to use the PB sheet'), reply(r));
+props.BOT_SECRET = 'sheet secret phrase';
+let report = await (await worker.fetch(new Request('https://bot.test/check'), env, { waitUntil() {} })).text();
+check('/check tests the PB sheet', /OK {4}PB sheet script answers and the secrets match. PBs so far: \d+/.test(report), report);
+delete env.SHEET_URL;
+r = await pb(ann, 'tob', 2, '20:00');
+check('A missing SHEET_URL is explained', reply(r).includes('SHEET_URL isn\'t set'), reply(r));
+report = await (await worker.fetch(new Request('https://bot.test/check'), env, { waitUntil() {} })).text();
+check('/check spots the missing setting', report.includes('FIX   SHEET_URL is MISSING'), report);
+
+const inWorker = [...source.matchAll(/^ {2}'([a-z-]+)': \{ raid:/gm)].map(m => m[1]).join(), inCommand = [...ps.matchAll(/value = '([a-z-]+)'/g)].map(m => m[1]).join();
+check('The command\'s raid list matches the bot\'s', inWorker === inCommand && inWorker.length > 0, inWorker + ' / ' + inCommand);
+const botNames = [...source.matchAll(/raid: '([^']+)', mode: '([^']+)'/g)].map(m => m[1] + '|' + m[2]).sort().join();
+const siteNames = new Function(config + '; return RAIDS;')().flatMap(x => x.modes.map(m => x.name + '|' + m)).sort().join();
+check('The website\'s raids and modes match the bot\'s', botNames === siteNames, botNames + ' / ' + siteNames);
+
+out.push('', failures ? failures + ' FAILED' : 'All passed');
+document.getElementById('out').innerHTML = out.map(l => `<span class="${l.startsWith('✘') || l.includes('FAILED') ? 'bad' : 'ok'}">${l.replace(/</g, '&lt;')}</span>`).join('\n');
+window.__result = { failures, out };
+</script>
