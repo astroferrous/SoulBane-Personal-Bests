@@ -122,6 +122,24 @@ const bossTabs = (boards, boss) => boss.modes.flatMap(mode => boss.sizes.map(siz
   runs: boards.board(boss, mode, size),
 })));
 
+// The boss's idle animation, like the window on the in-game Combat Achievements panel.
+// The same video is kept when the page redraws, so it doesn't start over.
+let bossVideo = null;
+const stillOnly = matchMedia('(prefers-reduced-motion: reduce)');
+function bossModel(boss) {
+  if (bossVideo?.boss !== boss) {
+    const video = h('video', { class: 'model', role: 'img', 'aria-label': boss.name, playsinline: '', preload: 'auto', width: 600, height: 400 });
+    video.muted = video.loop = true;
+    video.src = `assets/bosses/${address(boss.name)}.mp4`;
+    video.onerror = () => { video.hidden = true; };
+    bossVideo = { boss, video };
+  }
+  const { video } = bossVideo;
+  // Moving a video on the page pauses it, so start it once it's showing. Some phones refuse in low power mode, leaving a still.
+  if (!stillOnly.matches) setTimeout(() => video.play().catch(() => {}));
+  return video;
+}
+
 function bossesPage(boards, [bossId, tabId]) {
   const boss = bossList.find(b => address(b.name) === bossId) || bossList[0];
   const tabs = bossTabs(boards, boss), tab = tabs.find(t => address(t.label) === tabId) || tabs[0];
@@ -149,7 +167,8 @@ function bossesPage(boards, [bossId, tabId]) {
         h('div', {},
           h('h3', {}, boss.name),
           h('p', {}, 'Clan record: ', record.length ? [h('b', {}, record[0].time), ' by ', names(record)] : h('b', { class: 'none' }, 'Unclaimed')),
-          h('p', {}, 'Submitted: ', h('b', {}, String(tab.runs.length))))),
+          h('p', {}, 'Submitted: ', h('b', {}, String(tab.runs.length)))),
+        bossModel(boss)),
       tabs.length > 1 && h('nav', { class: 'log-tabs', 'aria-label': 'Leaderboards for ' + boss.name },
         tabs.map(t => h('a', { href: link(boss, t), 'aria-current': t === tab ? 'true' : null }, t.label))),
       tab.runs.length ? h('div', { class: 'board' }, rankTable(tab.runs))
@@ -202,7 +221,7 @@ let latest = null;
 function show() {
   const [tabId, ...rest] = location.hash.slice(1).split('/');
   const [id, label, page] = TABS.find(tab => tab[0] === tabId) || TABS[0];
-  document.title = label + ' · SoulBane Personal Bests';
+  document.title = label + ' · SoulBane PB Leaderboard';
   for (const link of document.querySelectorAll('.tabs a')) {
     if (link.dataset.tab === id) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }

@@ -1,4 +1,4 @@
-# SoulBane Personal Bests
+# SoulBane PB Leaderboard
 
 Raid, boss and wave personal bests for the SoulBane OSRS clan. Players submit a time with `/pb` in Discord, a mod checks the screenshot, and approved times show up on the website.
 
@@ -6,7 +6,7 @@ Raid, boss and wave personal bests for the SoulBane OSRS clan. Players submit a 
 |---|---|
 | **Hall of Fame** | A podium of the three players on the most leaderboards, then everyone's count and 1st, 2nd and 3rd places |
 | **Raids** | The clan records for the four raids, and every approved time ranked by raid, mode and team size |
-| **Bosses** | Every approved time for each boss, and the deepest delve for Doom of Mokhaiotl |
+| **Bosses** | Every approved time for each boss beside its in-game model, and the deepest delve for Doom of Mokhaiotl |
 | **Waves** | Fortis Colosseum, the Inferno and the Fight Cave |
 | **How to submit** | The steps for players, and what counts |
 
@@ -104,3 +104,7 @@ The tests below check that they match.
 ## Testing
 
 `bot/test/pb.html` runs the real bot and sheet script against a pretend Discord server and a pretend sheet. Serve this folder (for example `python -m http.server 8772`) and open `http://localhost:8772/bot/test/pb.html`. Every line should show ✔.
+
+## Credits
+
+The boss models in `assets/bosses/` and the item icons from the [OSRS Wiki](https://oldschool.runescape.wiki/) are from Old School RuneScape, © Jagex Ltd. This is a fan site, not affiliated with Jagex.
