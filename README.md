@@ -1,17 +1,19 @@
 # SoulBane Personal Bests
 
-Raid personal bests and clan records for the SoulBane OSRS clan. Players submit a time with `/pb` in Discord, a mod checks the screenshot, and approved times show up on the website.
+Raid, boss and wave personal bests for the SoulBane OSRS clan. Players submit a time with `/pb` in Discord, a mod checks the screenshot, and approved times show up on the website.
 
 | Page | What it shows |
 |---|---|
-| **Hall of Fame** | The clan's fastest time in each of the four raids, then the record for every mode and team size |
-| **Raids** | Every approved time, ranked by raid, mode and team size |
+| **Hall of Fame** | A podium of the three players on the most leaderboards, then everyone's count and 1st, 2nd and 3rd places |
+| **Raids** | The clan records for the four raids, and every approved time ranked by raid, mode and team size |
+| **Bosses** | Every approved time for each boss, and the deepest delve for Doom of Mokhaiotl |
+| **Waves** | Fortis Colosseum, the Inferno and the Fight Cave |
 | **How to submit** | The steps for players, and what counts |
 
 ## How it works
 
-- **Players** type `/pb`, pick the raid, and fill in the team size, the time and a screenshot. The first time they also fill in their RSN; the bot remembers it. A time that isn't faster than their current PB is refused straight away.
-- **Mods** see the screenshot in a private review channel, with the RSN, time, team size, the player's current PB and the clan record. **Approve** puts the time on the sheet, and the website shows it within a couple of minutes. **Reject** asks for a reason.
+- **Players** type `/pb raid`, `/pb boss` or `/pb waves`, pick which one, and fill in the time and a screenshot, plus the team size for a raid. For Doom's deepest delve they fill in the level instead of a time. The first time they also fill in their RSN; the bot remembers it. A time that doesn't beat their current PB is refused straight away.
+- **Mods** see the screenshot in a private review channel, with the RSN, time, team size for a raid, the player's current PB and the clan record. **Approve** puts the time on the sheet, and the website shows it within a couple of minutes. **Reject** asks for a reason.
 - **The result** is added to the player's receipt and posted as a reply that pings them, with the reason if it was rejected.
 
 | Piece | Where it runs | File |
@@ -89,11 +91,15 @@ The sheet gets two tabs the first time the bot uses it. **PBs** is what the webs
 
 ## Fixing times by hand
 
-Edit the **PBs** tab in the sheet: one row per player for each raid, mode and team size. Delete a row to remove a PB, or change the RSN after a name change. Raid and mode names have to match `js/config.js`. The site says how many rows it couldn't read, if any.
+Edit the **PBs** tab in the sheet: one row per player for each raid or boss, mode and team size (1 for solo, which is every boss and wave challenge). For Doom's deepest delve, the Time column is just the level, such as `12`. Delete a row to remove a PB, or change the RSN after a name change. Names and modes have to match `js/config.js`. Players with the same time show as one team if their dates are within 7 days; if a late submission splits a team, give its rows the same date. The site says how many rows it couldn't read, if any.
 
-## Adding more sections
+## Adding a boss or changing team sizes
 
-The raids, modes, team sizes and colors are in `js/config.js`, and the pages are in `js/app.js`. Anything added there also needs adding to `RAIDS` in `bot/worker.js` and to the choices in `bot/register-commands.ps1`.
+1. Add it to `js/config.js`.
+2. Add it to `BOARDS` in `bot/worker.js`, and paste the file into the Worker again.
+3. Add it to the lists in `bot/register-commands.ps1`, and run the script again. Discord allows 25 choices in each list; the boss list has 22.
+
+The tests below check that all three match.
 
 ## Testing
 

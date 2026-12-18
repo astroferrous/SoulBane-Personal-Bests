@@ -1,5 +1,5 @@
 'use strict';
-// The Hall of Fame alcoves: original pixel art, drawn small on a canvas and shown at exactly 3x, so every pixel
+// The alcoves for raids, waves and the Hall of Fame podium: original pixel art, drawn small on a canvas and shown at exactly 3x, so every pixel
 // stays square. The wall is as wide as its card. The torches flicker on the 0.6 second game tick.
 
 const SCALE = 3, ALCOVE_H = 92;
@@ -23,8 +23,10 @@ function alcove(raid, lit) {
   canvas.setAttribute('aria-label', raid.item + ' on a plinth');
   const item = new Image();
   const scene = { canvas, raid, lit, item, ready: false };
-  item.onload = () => { scene.ready = true; paint(scene); };
-  item.src = wikiImage(raid.item);
+  if (!raid.cup) {
+    item.onload = () => { scene.ready = true; paint(scene); };
+    item.src = wikiImage(raid.item);
+  }
   scene.watcher = new ResizeObserver(() => paint(scene));
   const holder = document.createElement('div');
   holder.className = 'alcove-holder';
@@ -42,6 +44,24 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 function clearAlcoves() {
   alcoves.forEach(scene => scene.watcher.disconnect());
   alcoves.clear();
+}
+
+// A trophy cup in one metal, standing on y.
+function cup(box, cx, y, metal) {
+  const hi = mix(metal, '#ffffff', .55), lo = mix(metal, '#000000', .35), edge = mix(metal, '#000000', .7);
+  const row = (top, half, height) => {
+    box(cx - half - 1, y + top, half * 2 + 2, height, edge);
+    box(cx - half, y + top, half * 2, height, metal);
+    box(cx - half + 1, y + top, 2, height, hi);
+    box(cx + Math.ceil(half / 2), y + top, half - Math.ceil(half / 2), height, lo);
+  };
+  for (const side of [-1, 1]) {   // handles
+    const x = d => (side < 0 ? cx - d - 2 : cx + d);
+    box(x(9), y - 25, 2, 2, lo); box(x(11), y - 24, 2, 6, side < 0 ? hi : lo); box(x(9), y - 18, 2, 2, lo); box(x(7), y - 16, 2, 2, lo);
+  }
+  row(-28, 10, 3); row(-25, 8, 8); row(-17, 7, 2); row(-15, 5, 2); row(-13, 3, 2);
+  row(-11, 2, 4); row(-7, 4, 2); row(-5, 7, 5);
+  box(cx - 10, y - 29, 20, 1, edge); box(cx - 9, y - 28, 18, 1, hi); box(cx - 7, y - 5, 14, 1, hi);
 }
 
 function paint({ canvas, raid, lit, item, ready, holder }) {
@@ -107,7 +127,8 @@ function paint({ canvas, raid, lit, item, ready, holder }) {
   box(cx - 13, 67, 26, 5, mix(glow, '#000000', .25)); box(cx - 13, 67, 4, 5, glow); box(cx + 7, 67, 6, 5, mix(glow, '#000000', .5));
   box(cx - 16, 58, 32, 5, '#857963'); box(cx - 16, 58, 32, 1, '#b8aa8a'); box(cx + 10, 59, 6, 4, '#5f5647'); box(cx - 16, 62, 32, 1, '#3b342a');
 
-  // What stands on it, at the item's own pixel size.
+  // What stands on it: a cup, or the item at its own pixel size.
+  if (raid.cup) cup(box, cx, 58, glow);
   if (ready) {
     g.globalAlpha = lit ? 1 : .45;
     g.drawImage(item, cx - Math.round(item.naturalWidth / 2), 58 - item.naturalHeight, item.naturalWidth, item.naturalHeight);

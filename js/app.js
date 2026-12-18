@@ -1,9 +1,11 @@
 'use strict';
-// The pages: Hall of Fame, Raids and How to submit. To add Bosses or Skilling Bosses later, add a tab here.
+// The pages: Hall of Fame, Raids, Bosses, Waves and How to submit.
 
 const TABS = [
   ['hall', 'Hall of Fame', hallPage],
   ['raids', 'Raids', raidsPage],
+  ['bosses', 'Bosses', bossesPage],
+  ['waves', 'Waves', wavesPage],
   ['submit', 'How to submit', submitPage],
 ];
 const $ = selector => document.querySelector(selector);
@@ -21,7 +23,7 @@ function h(tag, attrs = {}, ...children) {
 }
 
 const slug = mode => mode.toLowerCase().split(' ')[0];   // normal, challenge, hard, expert
-const sizeText = size => (size === '1' ? 'Solo' : size + ' players');
+const sizeText = size => ({ 1: 'Solo', 2: 'Duo', 3: 'Trio' })[size] || size + ' players';
 const raidLink = (raid, mode) => `#raids/${raid.id}/${slug(mode)}`;
 const dateText = date => {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T12:00:00') : null;
@@ -31,8 +33,41 @@ const dateText = date => {
 const names = runs => runs.map((run, r) => [r ? ' / ' : '',
   run.rsns.map((rsn, k) => [k ? (k === run.rsns.length - 1 ? ' and ' : ', ') : '', h('span', { class: 'rsn' }, rsn)])]);
 
+// A ranked table of runs.
+const rankTable = runs => h('table', {},
+  h('thead', {}, h('tr', {}, ['Rank', 'Player', 'Time', 'Date'].map(t => h('th', { class: t.toLowerCase() }, t === 'Time' && runs[0].score < 0 ? 'Level' : t)))),
+  h('tbody', {}, rankRows(runs)));
+const rankRows = runs => runs.map(run => h('tr', { class: run.rank <= 3 ? 'top-' + run.rank : null },
+  h('td', { class: 'rank' }, String(run.rank)), h('td', { class: 'rsn' }, names([run])),
+  h('td', { class: 'time' }, run.time), h('td', { class: 'date' }, dateText(run.date))));
+
 // ------------------------------------------------------------ Hall of Fame
+const CUPS = ['#ffd24a', '#cfd8e0', '#d98a4a'];
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 function hallPage(boards) {
+  const players = standings(boards);
+  if (!players.length) return h('p', { class: 'panel note' }, 'No one is on the leaderboards yet. ', h('a', { href: '#submit' }, 'Submit the first time.'));
+  return h('div', { class: 'fame' },
+    h('div', { class: 'podium' }, players.slice(0, 3).map((player, k) => h('section', { class: 'panel trophy step-' + (k + 1), color: CUPS[player.rank - 1] },
+      alcove({ cup: true, item: ['Gold', 'Silver', 'Bronze'][player.rank - 1] + ' cup', color: CUPS[player.rank - 1] }, true),
+      h('div', { class: 'plaque' },
+        h('span', { class: 'big-name' }, player.rsn),
+        h('span', {}, 'On ' + count(player.boards, 'leaderboard', 'leaderboards')),
+        h('small', {}, count(player.places[0], '1st place', '1st places')))))),
+    h('section', { class: 'panel board standings' },
+      h('h2', {}, 'Most leaderboard appearances'),
+      h('table', {},
+        h('thead', {}, h('tr', {}, [['rank', 'Rank'], ['player', 'Player'], ['time', 'Boards'], ['place', '1st'], ['place', '2nd'], ['place', '3rd']].map(([c, t]) => h('th', { class: c }, t)))),
+        h('tbody', {}, players.map(player => h('tr', { class: player.rank <= 3 ? 'top-' + player.rank : null },
+          h('td', { class: 'rank' }, String(player.rank)), h('td', { class: 'rsn' }, player.rsn), h('td', { class: 'time' }, String(player.boards)),
+          player.places.map(n => h('td', { class: 'place' }, n ? String(n) : '-')))))),
+      h('p', { class: 'small' }, 'Every raid, mode and team size is its own leaderboard, and so is every boss and wave challenge. Ties go to whoever has more 1st places, then 2nds, then 3rds.')));
+}
+
+// ------------------------------------------------------------ Raids
+// The records for all four raids.
+function raidRecords(boards) {
   return h('div', { class: 'hall' }, RAIDS.map(raid => {
     const best = fastest(boards, raid, 'Normal');
     const sizes = raid.sizes.filter(size => raid.modes.some(mode => boards.board(raid, mode, size).length));
@@ -55,26 +90,51 @@ function hallPage(boards) {
   }));
 }
 
-// ------------------------------------------------------------ Raids
+const chip = (label, href, on, color) => h('a', { class: 'chip', href, color, 'aria-current': on ? 'true' : null }, label);
+
 function raidsPage(boards, [raidId, modeId]) {
-  const raid = RAIDS.find(r => r.id === raidId) || RAIDS[0];
+  const raid = RAIDS.find(r => r.id === raidId);
+  const chips = h('div', { class: 'chips' }, chip('All records', '#raids', !raid), RAIDS.map(r => chip(r.name, raidLink(r, r.modes[0]), r === raid, r.color)));
+  if (!raid) return h('div', { class: 'raids' }, chips, raidRecords(boards));
   const mode = raid.modes.find(m => slug(m) === modeId) || raid.modes[0];
   const filled = raid.sizes.filter(size => boards.board(raid, mode, size).length);
   const open = raid.sizes.filter(size => !filled.includes(size));
-  const chip = (label, href, on, color) => h('a', { class: 'chip', href, color, 'aria-current': on ? 'true' : null }, label);
   return h('div', { color: raid.color, class: 'raids' },
-    h('div', { class: 'chips' }, RAIDS.map(r => chip(r.name, raidLink(r, r.modes[0]), r === raid, r.color))),
+    chips,
     raid.modes.length > 1 && h('div', { class: 'chips modes' }, raid.modes.map(m => chip(m, raidLink(raid, m), m === mode))),
     filled.length
       ? h('div', { class: 'boards' }, filled.map(size => h('section', { class: 'panel board' },
-        h('h2', {}, sizeText(size)),
-        h('table', {},
-          h('thead', {}, h('tr', {}, ['Rank', 'Player', 'Time', 'Date'].map(t => h('th', { class: t.toLowerCase() }, t)))),
-          h('tbody', {}, boards.board(raid, mode, size).map(pb => h('tr', { class: pb.rank <= 3 ? 'top-' + pb.rank : null },
-            h('td', { class: 'rank' }, String(pb.rank)), h('td', { class: 'rsn' }, names([pb])),
-            h('td', { class: 'time' }, pb.time), h('td', { class: 'date' }, dateText(pb.date)))))))))
+        h('h2', {}, sizeText(size)), rankTable(boards.board(raid, mode, size)))))
       : h('p', { class: 'panel note' }, `No times yet for ${raid.name}${mode === 'Normal' ? '' : ': ' + mode}. `, h('a', { href: '#submit' }, 'Submit the first one.')),
     filled.length > 0 && open.length > 0 && h('p', { class: 'open-sizes' }, 'No times yet: ' + open.map(sizeText).join(', ')));
+}
+
+// ------------------------------------------------------------ Bosses and Waves
+const SHOWN = 5;   // runs shown on a card before "Show all"
+
+// A card's rankings, one table for each mode.
+function soloBoards(boards, activity) {
+  return activity.modes.map(mode => {
+    const runs = boards.board(activity, mode, '1');
+    const table = runs.length ? rankTable(runs.slice(0, SHOWN)) : h('p', { class: 'empty' }, 'No times yet.');
+    let more = null;
+    if (runs.length > SHOWN) {
+      more = h('button', { class: 'chip more', type: 'button' }, `Show all ${runs.length}`);
+      more.onclick = () => { table.querySelector('tbody').append(...rankRows(runs.slice(SHOWN))); more.remove(); };
+    }
+    return h('div', { class: 'mode' }, activity.modes.length > 1 && h('h3', {}, mode), table, more);
+  });
+}
+
+function bossesPage(boards) {
+  return h('div', { class: 'boards' }, BOSSES.map(boss => h('section', { class: 'panel board' },
+    h('h2', { class: 'with-icon' }, h('span', { class: 'icon' }, h('img', { src: wikiImage(boss.item), alt: '', loading: 'lazy' })), boss.name),
+    soloBoards(boards, boss))));
+}
+
+function wavesPage(boards) {
+  return h('div', { class: 'boards waves' }, WAVES.map(wave => h('section', { class: 'panel board', color: wave.color },
+    h('h2', {}, wave.name), alcove(wave, boards.board(wave, 'Normal', '1').length > 0), soloBoards(boards, wave))));
 }
 
 // ------------------------------------------------------------ How to submit
@@ -83,18 +143,18 @@ function submitPage() {
     h('section', { class: 'panel' },
       h('h2', {}, 'Submit a PB'),
       h('ol', {},
-        h('li', {}, 'Take a screenshot that shows your time, the team size and your RSN.'),
-        h('li', {}, 'In the clan Discord, type ', h('code', {}, '/pb'), ' and pick the raid.'),
-        h('li', {}, 'Fill in the team size and the time exactly as the game shows it, such as ', h('code', {}, '14:28.8'), '.'),
+        h('li', {}, 'Take a screenshot that shows your time and your RSN. For a raid, show the team size too.'),
+        h('li', {}, 'In the clan Discord, type ', h('code', {}, '/pb raid'), ', ', h('code', {}, '/pb boss'), ' or ', h('code', {}, '/pb waves'), ', and pick which one.'),
+        h('li', {}, 'Fill in the time exactly as the game shows it, such as ', h('code', {}, '14:28.8'), '. For a raid, pick the team size too. For Doom\'s deepest delve, fill in the level instead of a time.'),
         h('li', {}, 'Attach the screenshot. The first time, fill in your RSN too. The bot remembers it after that.')),
       h('p', {}, 'A mod checks the screenshot, and the bot pings you with the result. Approved times show here within a couple of minutes. If yours is rejected, the ping says why, and you can fix it and submit again.')),
     h('section', { class: 'panel' },
       h('h2', {}, 'What counts'),
       h('ul', {},
-        h('li', {}, 'Each raid, mode and team size is its own PB.'),
-        h('li', {}, 'Only your fastest time is kept for each one.'),
-        h('li', {}, 'Everyone in a team submits their own time. Teammates with the same time share the record.'),
-        h('li', {}, 'Chambers teams of 11 or more are grouped as 11-15, 16-23 and 24+, as the game does.'),
+        h('li', {}, 'Each raid, mode and team size is its own PB, and so is each boss and wave challenge.'),
+        h('li', {}, 'Only your best is kept for each one.'),
+        h('li', {}, 'Everyone in a raid team submits their own time, within a week of each other. Teammates with the same time show as one team.'),
+        RAIDS.map(raid => h('li', {}, `${raid.name}: ${raid.sizes.map(sizeText).join(', ')}.`)),
         h('li', {}, 'Entry Mode and Practice Mode don\'t count.'))));
 }
 
@@ -133,6 +193,6 @@ let drawn = '';
 watchTimes((boards, status) => {
   latest = { boards, status };
   // Redraw only when a time changed, so a refresh never interrupts someone reading.
-  const now = boards ? JSON.stringify(RAIDS.map(r => r.modes.map(m => r.sizes.map(s => boards.board(r, m, s))))) : 'none';
+  const now = boards ? JSON.stringify(ACTIVITIES.map(r => r.modes.map(m => r.sizes.map(s => boards.board(r, m, s))))) : 'none';
   if (now === drawn) showStatus(); else { drawn = now; show(); }
 });

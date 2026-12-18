@@ -102,11 +102,13 @@ async function send(interaction) {
 }
 const member = (id, roles = [], perms = '0', nick = null) => ({ user: { id, username: 'user' + id, global_name: 'Player ' + id }, nick, roles, permissions: perms });
 let nextSub = 1000;
-const pb = (m, raid, players, time, extra = {}) => {
+// players is for raids only: leave it null for a boss or a wave challenge.
+const pb = (m, board, players, time, extra = {}) => {
+  const kind = players ? 'raid' : /^(colosseum|inferno|fight-cave)$/.test(board) ? 'waves' : 'boss';
   const id = String(++nextSub);
   return send({ type: 2, id, token: 'tok' + id, guild_id: 'g1', channel_id: '700', member: extra.dm ? undefined : m, data: { name: 'pb',
-    options: [{ name: 'raid', value: raid }, { name: 'players', value: players }, { name: 'time', value: time }, { name: 'screenshot', value: 'a1' },
-      ...(extra.rsn ? [{ name: 'rsn', value: extra.rsn }] : []), ...(extra.note ? [{ name: 'note', value: extra.note }] : [])],
+    options: [{ type: 1, name: kind, options: [{ name: kind === 'waves' ? 'challenge' : kind, value: board }, ...(players ? [{ name: 'players', value: players }] : []), { name: 'time', value: time }, { name: 'screenshot', value: 'a1' },
+      ...(extra.rsn ? [{ name: 'rsn', value: extra.rsn }] : []), ...(extra.note ? [{ name: 'note', value: extra.note }] : [])] }],
     resolved: { attachments: { a1: { id: 'a1', filename: 'pb.png', content_type: extra.type || 'image/png', url: 'https://cdn.test/pb.png' } } } } });
 };
 const posted = (r, channel) => r.calls.find(c => c.method === 'POST' && c.path === `/channels/${channel}/messages`);
@@ -126,10 +128,10 @@ let r = await pb(ann, 'cox-cm', 3, '28:14.40');
 check('First /pb without an RSN asks for it, and posts nothing', reply(r).includes('doesn\'t know your RSN') && !posted(r, 700), reply(r));
 r = await pb(ann, 'cox-cm', 3, '28:14.40', { rsn: 'Ann_Chovy', note: '=HYPERLINK("x")' });
 check('/pb answers privately straight away', r.body.type === 5 && r.body.data.flags === 64);
-check('The player is told it was sent', reply(r).startsWith('✅ Sent **Chambers of Xeric: Challenge Mode (3 players)** in **28:14.4** for review as **Ann Chovy**'), reply(r));
+check('The player is told it was sent', reply(r).startsWith('✅ Sent **Chambers of Xeric: Challenge Mode (Trio)** in **28:14.4** for review as **Ann Chovy**'), reply(r));
 check('A receipt with the screenshot is posted where they submitted, pinging no one', posted(r, 700)?.file && posted(r, 700).payload.allowed_mentions.parse.length === 0);
 const fields = Object.fromEntries(posted(r, 900).payload.embeds[0].fields.map(f => [f.name, f.value]));
-check('Mods see the screenshot, RSN, time and team size', posted(r, 900).file && fields.RSN === 'Ann Chovy' && fields.Time === '**28:14.4**' && fields['Team size'] === '3 players' && fields['Their PB now'] === 'None yet', JSON.stringify(fields));
+check('Mods see the screenshot, RSN, time and team size', posted(r, 900).file && fields.RSN === 'Ann Chovy' && fields.Time === '**28:14.4**' && fields['Team size'] === 'Trio' && fields['Their PB now'] === 'None yet', JSON.stringify(fields));
 check('Button IDs fit Discord\'s 100 characters', ('rejectreason:' + '9'.repeat(20) + ':' + '9'.repeat(20) + ':' + '9'.repeat(20)).length <= 100);
 check('The submission is on the private tab as Pending', tabs.Submissions.d[1][10] === 'Pending' && tabs.Submissions.d[1][8] === '28:14.4', JSON.stringify(tabs.Submissions.d[1]));
 check('A formula in the note is stored as plain text', !tabs.Submissions.formulaWritten);
@@ -141,7 +143,7 @@ for (const [time, why] of [['1428', 'no colon'], ['14:75', '75 seconds'], ['fast
   check(`A time that can't be right is refused (${why})`, reply(r).includes('Type the time') && !posted(r, 700), reply(r));
 }
 r = await pb(ann, 'tob', 6, '15:00');
-check('A team too big for the raid is refused', reply(r).includes('Theatre of Blood is for 1 to 5 players'), reply(r));
+check('A team size without a leaderboard is refused', reply(r).includes('Theatre of Blood PBs are only kept for these team sizes: Duo, Trio, 5 players.'), reply(r));
 r = await pb(ann, 'tob', 3, '15:00', { type: 'application/pdf' });
 check('A file that isn\'t an image is refused', reply(r).includes('has to be an image'), reply(r));
 r = await pb(ann, 'tob', 3, '15:00', { rsn: 'bad@name!' });
@@ -162,7 +164,7 @@ r = await press(mod, 'approve:' + first);
 check('Approving twice is refused', warning(r).includes('already approved by Mod Mo') && site().pbs.length === 1, warning(r));
 
 r = await pb(ann, 'cox-cm', 3, '28:14.4');
-check('The same time again is refused, with the RSN remembered', reply(r).includes('Ann Chovy already has 28:14.4'), reply(r));
+check('The same time again is refused, with the RSN remembered', reply(r).includes('Ann Chovy already has 28:14.4 on that leaderboard'), reply(r));
 r = await pb(ann, 'cox-cm', 3, '27:00.6');
 const faster = refOf(r);
 check('Mods see the player\'s current PB', posted(r, 900).payload.embeds[0].fields.some(f => f.name === 'Their PB now' && f.value === '28:14.4'));
@@ -172,17 +174,41 @@ r = await press(mod, 'approve:' + faster);
 check('A faster time replaces the old one', site().pbs.length === 1 && site().pbs[0].time === '27:00.6' && ping(r).content.includes('(was 28:14.4)'), JSON.stringify(site().pbs));
 r = await press(mod, 'approve:' + slower);
 check('A waiting time that has since been beaten can\'t be approved', warning(r).includes('now has 27:00.6') && site().pbs[0].time === '27:00.6', warning(r));
-r = await pb(ann, 'cox-cm', 4, '29:00');
+r = await pb(ann, 'cox-cm', 5, '29:00');
 await press(mod, 'approve:' + refOf(r));
 check('Another team size is a separate PB', site().pbs.length === 2);
 r = await pb(bob, 'cox-cm', 3, '30:00', { rsn: 'Bob' });
 r = await press(mod, 'approve:' + refOf(r));
 check('A slower player\'s PB isn\'t called a record', site().pbs.length === 3 && !receiptEdit(r).includes('record'), receiptEdit(r));
-for (const [n, size] of [[12, '11-15'], [20, '16-23'], [40, '24+']]) {
-  r = await pb(bob, 'cox', n, '1:02:15.6');
-  await press(mod, 'approve:' + refOf(r));
-  check(`A Chambers team of ${n} goes under ${size}, kept as plain text`, site().pbs.at(-1).players === size && site().pbs.at(-1).time === '1:02:15.6', JSON.stringify(site().pbs.at(-1)));
+
+// ---------------------------------------------------------------- bosses and waves
+r = await pb(bob, 'zulrah', null, '0:59.4');
+const zulrah = Object.fromEntries(posted(r, 900).payload.embeds[0].fields.map(f => [f.name, f.value]));
+check('A boss needs no team size, and can take under a minute', reply(r).startsWith('✅ Sent **Zulrah** in **0:59.4** for review') && !('Team size' in zulrah), reply(r));
+r = await press(mod, 'approve:' + refOf(r));
+check('An approved boss PB reaches the website as solo', site().pbs.at(-1).raid === 'Zulrah' && site().pbs.at(-1).players === '1', JSON.stringify(site().pbs.at(-1)));
+r = await pb(bob, 'duke-awakened', null, '3:04.2');
+check('Awakened bosses are named', reply(r).includes('**Duke Sucellus: Awakened**'), reply(r));
+r = await pb(bob, 'inferno', null, '1:02:15.6');
+await press(mod, 'approve:' + refOf(r));
+check('A wave challenge over an hour is kept as plain text', site().pbs.at(-1).raid === 'The Inferno' && site().pbs.at(-1).time === '1:02:15.6', JSON.stringify(site().pbs.at(-1)));
+for (const bad of ['8:21.6', '0', 'deep']) {
+  r = await pb(bob, 'doom-delve', null, bad);
+  check(`Deepest delve refuses "${bad}"`, reply(r).includes('type the level you reached') && !posted(r, 700), reply(r));
 }
+r = await pb(bob, 'doom', null, '14');
+check('Doom delves 1-8 refuses a level', reply(r).includes('Type the time'), reply(r));
+r = await pb(bob, 'doom-delve', null, 'Delve 9');
+check('Deepest delve takes a level', reply(r).includes('**Doom of Mokhaiotl: Deepest delve** at **Delve 9**'), reply(r));
+await press(mod, 'approve:' + refOf(r));
+r = await pb(bob, 'doom-delve', null, '8');
+check('A shallower delve isn\'t a PB', reply(r).includes('Bob already has Delve 9'), reply(r));
+r = await pb(bob, 'doom-delve', null, '12');
+r = await press(mod, 'approve:' + refOf(r));
+check('A deeper delve replaces the old one and is the record', site().pbs.filter(p => p.mode === 'Deepest delve').map(p => p.time).join() === '12' && ping(r).content.includes('**Delve 12** (was Delve 9)') && ping(r).content.includes('Clan record!'), ping(r)?.content);
+r = await pb(ann, 'doom-delve', null, '10');
+r = await press(mod, 'approve:' + refOf(r));
+check('A shallower delve isn\'t called a record', !receiptEdit(r).includes('record'), receiptEdit(r));
 
 // ---------------------------------------------------------------- rejecting
 r = await pb(bob, 'tfa', 5, '19:44.4');
@@ -224,10 +250,11 @@ report = await (await worker.fetch(new Request('https://bot.test/check'), env, {
 check('/check spots the missing setting', report.includes('FIX   SHEET_URL is MISSING'), report);
 
 const inWorker = [...source.matchAll(/^ {2}'([a-z-]+)': \{ raid:/gm)].map(m => m[1]).join(), inCommand = [...ps.matchAll(/value = '([a-z-]+)'/g)].map(m => m[1]).join();
-check('The command\'s raid list matches the bot\'s', inWorker === inCommand && inWorker.length > 0, inWorker + ' / ' + inCommand);
-const botNames = [...source.matchAll(/raid: '([^']+)', mode: '([^']+)'/g)].map(m => m[1] + '|' + m[2]).sort().join();
-const siteNames = new Function(config + '; return RAIDS;')().flatMap(x => x.modes.map(m => x.name + '|' + m)).sort().join();
-check('The website\'s raids and modes match the bot\'s', botNames === siteNames, botNames + ' / ' + siteNames);
+check('The command\'s lists match the bot\'s', inWorker === inCommand && inWorker.length > 0, inWorker + ' / ' + inCommand);
+check('No list is over Discord\'s 25 choices', [...ps.matchAll(/^\$(?:raids|bosses|waves) = @\(([^]*?)^\)/gm)].map(m => m[1].match(/value =/g).length).every(n => n <= 25));
+const botBoards = [...source.matchAll(/raid: '([^']+)', mode: '([^']+)'(?:, sizes: \[([^\]]+)\])?(.*)/g)].map(m => [m[1], m[2], (m[3] || '1').replace(/ /g, ''), m[4].includes('level: true')].join('|')).sort().join();
+const siteBoards = new Function(config + '; return ACTIVITIES;')().flatMap(x => x.modes.map(m => [x.name, m, x.sizes.join(), m === x.levelMode].join('|'))).sort().join();
+check('The website\'s names, modes and team sizes match the bot\'s', botBoards === siteBoards, botBoards + ' / ' + siteBoards);
 
 out.push('', failures ? failures + ' FAILED' : 'All passed');
 document.getElementById('out').innerHTML = out.map(l => `<span class="${l.startsWith('✘') || l.includes('FAILED') ? 'bad' : 'ok'}">${l.replace(/</g, '&lt;')}</span>`).join('\n');

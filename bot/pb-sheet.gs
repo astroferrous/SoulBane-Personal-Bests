@@ -6,7 +6,7 @@
  * Web app: Execute as Me, Who has access Anyone. See README.md.
  *
  * It makes two tabs the first time the bot calls it:
- *   PBs          one row per player for each raid, mode and team size. The website shows exactly this tab,
+ *   PBs          one row per player for each raid or boss, mode and team size (1 for solo). The website shows exactly this tab,
  *                so mods can fix or delete a row by hand.
  *   Submissions  every /pb, with who reviewed it and why. It holds Discord IDs and never goes to the website.
  *
@@ -14,8 +14,8 @@
  */
 
 const PB_TABS = { pbs: 'PBs', submissions: 'Submissions' };
-const PB_HEADINGS = ['RSN', 'Raid', 'Mode', 'Team size', 'Time', 'Date'];
-const SUB_HEADINGS = ['ID', 'Submitted', 'Discord name', 'Discord ID', 'RSN', 'Raid', 'Mode', 'Team size', 'Time', 'Note',
+const PB_HEADINGS = ['RSN', 'Raid or boss', 'Mode', 'Team size', 'Time', 'Date'];
+const SUB_HEADINGS = ['ID', 'Submitted', 'Discord name', 'Discord ID', 'RSN', 'Raid or boss', 'Mode', 'Team size', 'Time', 'Note',
   'Status', 'Reviewer', 'Reviewed', 'Reason', 'Review message', 'Receipt'];
 const SUB = Object.fromEntries(SUB_HEADINGS.map((name, k) => [name, k]));   // column positions, counted from 0
 
@@ -61,7 +61,7 @@ function pbRequest(book, request) {
   }
 }
 
-// Checks the time beats the player's current PB, then records the submission as Pending.
+// Checks the result beats the player's current PB, then records the submission as Pending.
 function pbSubmit(pbs, subs, request) {
   if (pbFindSub(subs, request.id)) return { ok: false, error: 'That submission was already recorded.' };
   const rows = pbRows(pbs);
@@ -70,17 +70,17 @@ function pbSubmit(pbs, subs, request) {
   const known = rows.find(p => pbSame(p.rsn, asked));
   const entry = { rsn: known ? known.rsn : asked, raid: String(request.raid), mode: String(request.mode),
     players: String(request.players), time: String(request.time) };
-  if (!pbSeconds(entry.time)) return { ok: false, error: '"' + entry.time + '" isn\'t a time.' };
+  if (!pbScore(entry.time)) return { ok: false, error: '"' + entry.time + '" isn\'t a time.' };
   const standing = pbStanding(rows, entry);
-  if (standing.mine && pbSeconds(standing.mine.time) <= pbSeconds(entry.time)) {
-    return { ok: false, error: entry.rsn + ' already has ' + standing.mine.time + ' for this raid, mode and team size, so ' + entry.time + ' isn\'t a new PB.' };
+  if (standing.mine && pbScore(standing.mine.time) <= pbScore(entry.time)) {
+    return { ok: false, error: entry.rsn + ' already has ' + pbShown(standing.mine.time) + ' on that leaderboard, so ' + pbShown(entry.time) + ' isn\'t a new PB.' };
   }
   const row = new Array(SUB_HEADINGS.length).fill('');
   row[SUB.ID] = String(request.id);
   row[SUB['Discord name']] = pbText(request.player);
   row[SUB['Discord ID']] = String(request.playerId);
   row[SUB.RSN] = pbText(entry.rsn);
-  row[SUB.Raid] = entry.raid;
+  row[SUB['Raid or boss']] = entry.raid;
   row[SUB.Mode] = entry.mode;
   row[SUB['Team size']] = entry.players;
   row[SUB.Time] = entry.time;
@@ -92,17 +92,17 @@ function pbSubmit(pbs, subs, request) {
   return pbAnswer(entry, standing, { playerId: String(request.playerId) });
 }
 
-// Approve or reject a Pending submission. Approving adds the time to the PBs tab, or replaces the player's slower one.
+// Approve or reject a Pending submission. Approving adds the time to the PBs tab, or replaces the player's old one.
 function pbReview(pbs, subs, request, status) {
   const r = pbFindSub(subs, request.id);
   if (!r) return { ok: false, error: 'That submission isn\'t on the Submissions tab any more.' };
   const v = subs.getRange(r, 1, 1, SUB_HEADINGS.length).getDisplayValues()[0];
   if (v[SUB.Status] !== 'Pending') return { ok: false, error: 'This PB was already ' + v[SUB.Status].toLowerCase() + ' by ' + (v[SUB.Reviewer] || 'a mod') + '.' };
-  const entry = { rsn: v[SUB.RSN], raid: v[SUB.Raid], mode: v[SUB.Mode], players: v[SUB['Team size']], time: v[SUB.Time] };
+  const entry = { rsn: v[SUB.RSN], raid: v[SUB['Raid or boss']], mode: v[SUB.Mode], players: v[SUB['Team size']], time: v[SUB.Time] };
   const standing = pbStanding(pbRows(pbs), entry);
   if (status === 'Approved') {
-    if (standing.mine && pbSeconds(standing.mine.time) <= pbSeconds(entry.time)) {
-      return { ok: false, error: entry.rsn + ' now has ' + standing.mine.time + ' approved, which is as fast or faster. Reject this one instead.' };
+    if (standing.mine && pbScore(standing.mine.time) <= pbScore(entry.time)) {
+      return { ok: false, error: entry.rsn + ' now has ' + pbShown(standing.mine.time) + ' approved, which is as good or better. Reject this one instead.' };
     }
     const submitted = subs.getRange(r, SUB.Submitted + 1).getValue();
     const day = Utilities.formatDate(submitted instanceof Date ? submitted : new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
@@ -116,7 +116,7 @@ function pbReview(pbs, subs, request, status) {
   subs.getRange(r, SUB.Reviewed + 1).setNumberFormat('yyyy-mm-dd hh:mm').setValue(new Date());
   if (status === 'Rejected') subs.getRange(r, SUB.Reason + 1).setValue(pbText(request.reason));
   SpreadsheetApp.flush();
-  const record = !standing.best || pbSeconds(entry.time) < pbSeconds(standing.best.time);
+  const record = !standing.best || pbScore(entry.time) < pbScore(standing.best.time);
   return pbAnswer(entry, standing, { playerId: v[SUB['Discord ID']], status, record });
 }
 
@@ -129,12 +129,14 @@ function pbLinks(subs, request) {
 
 // ------------------------------------------------------------------ helpers
 
-// The player's own row and the fastest row for the same raid, mode and team size.
+// The player's own row and the best row for the same raid or boss, mode and team size.
+// Times only count against times, and levels against levels.
 function pbStanding(rows, entry) {
-  const board = rows.filter(p => pbSame(p.raid, entry.raid) && pbSame(p.mode, entry.mode) && pbSame(p.players, entry.players) && pbSeconds(p.time));
+  const board = rows.filter(p => pbSame(p.raid, entry.raid) && pbSame(p.mode, entry.mode) && pbSame(p.players, entry.players) &&
+    pbScore(p.time) && pbIsLevel(p.time) === pbIsLevel(entry.time));
   return {
     mine: board.find(p => pbSame(p.rsn, entry.rsn)) || null,
-    best: board.reduce((a, b) => (!a || pbSeconds(b.time) < pbSeconds(a.time) ? b : a), null),
+    best: board.reduce((a, b) => (!a || pbScore(b.time) < pbScore(a.time) ? b : a), null),
   };
 }
 
@@ -188,6 +190,15 @@ function pbTab(book, name, headings) {
 function pbSeconds(time) {
   const m = /^(?:(\d+):)?(\d+):(\d{2}(?:\.\d+)?)$/.exec(String(time).trim());
   return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
+}
+
+// A plain whole number is a level, such as the deepest delve. Times always have a colon.
+const pbIsLevel = time => /^\d+$/.test(String(time).trim());
+const pbShown = time => (pbIsLevel(time) ? 'Delve ' + time : time);
+
+// A result as a number where lower is better: the seconds, or minus the level. 0 if it's neither.
+function pbScore(time) {
+  return pbIsLevel(time) ? -Number(time) : pbSeconds(time);
 }
 
 // Matches names however they're typed: RSNs treat spaces, underscores and hyphens the same, as the game does.

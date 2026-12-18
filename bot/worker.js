@@ -1,7 +1,7 @@
 /**
- * SoulBane PB bot: a Discord bot for raid personal bests.
+ * SoulBane PB bot: a Discord bot for raid, boss and wave personal bests.
  *
- * Players type /pb with the raid, team size, time and a screenshot. The bot posts a receipt in the channel they
+ * Players type /pb raid, /pb boss or /pb waves with the time and a screenshot (and the team size for a raid). The bot posts a receipt in the channel they
  * used and sends the screenshot to a private review channel with Approve and Reject buttons. Approve puts the time
  * on the PB sheet, which the website reads; Reject asks the mod for a reason. Either way, the player is pinged.
  *
@@ -24,16 +24,44 @@ const COLORS = { pending: 0xe9c046, approved: 0x4fb35a, rejected: 0xd9463e };
 const APPROVED_REACTIONS = ['\u{1F47B}', '\u{1F3C6}'];   // ghost, trophy: added to an approved receipt, in this order
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 
-// The raids /pb accepts. The keys match the choices in register-commands.ps1, and the raid and mode names
-// match js/config.js on the website. max is the largest team the raid allows.
-const RAIDS = {
-  'cox': { raid: 'Chambers of Xeric', mode: 'Normal', max: 100 },
-  'cox-cm': { raid: 'Chambers of Xeric', mode: 'Challenge Mode', max: 100 },
-  'tob': { raid: 'Theatre of Blood', mode: 'Normal', max: 5 },
-  'tob-hm': { raid: 'Theatre of Blood', mode: 'Hard Mode', max: 5 },
-  'toa': { raid: 'Tombs of Amascut', mode: 'Normal', max: 8 },
-  'toa-expert': { raid: 'Tombs of Amascut', mode: 'Expert Mode', max: 8 },
-  'tfa': { raid: 'The Fractured Archive', mode: 'Normal', max: 8 },
+// Everything /pb accepts. The keys match the choices in register-commands.ps1, and the names, modes and team sizes
+// match js/config.js on the website. No sizes means it's solo. min is the shortest time accepted, in seconds
+// (60 if it isn't given), and level means the highest level reached counts instead of a time.
+const BOARDS = {
+  'cox': { raid: 'Chambers of Xeric', mode: 'Normal', sizes: [1, 2, 3, 5, 8] },
+  'cox-cm': { raid: 'Chambers of Xeric', mode: 'Challenge Mode', sizes: [1, 2, 3, 5, 8] },
+  'tob': { raid: 'Theatre of Blood', mode: 'Normal', sizes: [2, 3, 5] },
+  'tob-hm': { raid: 'Theatre of Blood', mode: 'Hard Mode', sizes: [2, 3, 5] },
+  'toa': { raid: 'Tombs of Amascut', mode: 'Normal', sizes: [1, 2, 3, 8] },
+  'toa-expert': { raid: 'Tombs of Amascut', mode: 'Expert Mode', sizes: [1, 2, 3, 8] },
+  'tfa': { raid: 'The Fractured Archive', mode: 'Normal', sizes: [2, 3, 5, 8] },
+
+  'hydra': { raid: 'Alchemical Hydra', mode: 'Normal', min: 5 },
+  'amoxliatl': { raid: 'Amoxliatl', mode: 'Normal', min: 5 },
+  'araxxor': { raid: 'Araxxor', mode: 'Normal', min: 5 },
+  'duke': { raid: 'Duke Sucellus', mode: 'Normal', min: 5 },
+  'duke-awakened': { raid: 'Duke Sucellus', mode: 'Awakened', min: 5 },
+  'doom': { raid: 'Doom of Mokhaiotl', mode: 'Delves 1-8', min: 60 },
+  'doom-delve': { raid: 'Doom of Mokhaiotl', mode: 'Deepest delve', level: true },
+  'leviathan': { raid: 'The Leviathan', mode: 'Normal', min: 5 },
+  'leviathan-awakened': { raid: 'The Leviathan', mode: 'Awakened', min: 5 },
+  'guardians': { raid: 'Grotesque Guardians', mode: 'Normal', min: 5 },
+  'gauntlet': { raid: 'The Gauntlet', mode: 'Normal', min: 5 },
+  'corrupted-gauntlet': { raid: 'Corrupted Gauntlet', mode: 'Normal', min: 5 },
+  'hespori': { raid: 'Hespori', mode: 'Normal', min: 5 },
+  'mimic': { raid: 'Mimic', mode: 'Normal', min: 5 },
+  'muspah': { raid: 'Phantom Muspah', mode: 'Normal', min: 5 },
+  'maggot-king': { raid: 'Maggot King', mode: 'Normal', min: 5 },
+  'vardorvis': { raid: 'Vardorvis', mode: 'Normal', min: 5 },
+  'vardorvis-awakened': { raid: 'Vardorvis', mode: 'Awakened', min: 5 },
+  'vorkath': { raid: 'Vorkath', mode: 'Normal', min: 5 },
+  'whisperer': { raid: 'The Whisperer', mode: 'Normal', min: 5 },
+  'whisperer-awakened': { raid: 'The Whisperer', mode: 'Awakened', min: 5 },
+  'zulrah': { raid: 'Zulrah', mode: 'Normal', min: 5 },
+
+  'colosseum': { raid: 'Fortis Colosseum', mode: 'Normal' },
+  'inferno': { raid: 'The Inferno', mode: 'Normal' },
+  'fight-cave': { raid: 'TzHaar Fight Cave', mode: 'Normal' },
 };
 
 export default {
@@ -74,27 +102,27 @@ function pb(i, env, ctx) {
 async function finishPb(i, env) {
   if (!i.member) return editReply(i, env, 'Use /pb in the clan server, not in a DM.');
   const user = i.member.user;
-  const raid = RAIDS[option(i, 'raid')];
-  const players = Number(option(i, 'players'));
-  const time = tidyTime(option(i, 'time'));
+  const board = BOARDS[option(i, 'raid') || option(i, 'boss') || option(i, 'challenge')];
+  const players = board?.sizes ? Number(option(i, 'players')) : 1;
   const rsn = String(option(i, 'rsn') || '').trim().replace(/[\s_]+/g, ' ');
   const note = String(option(i, 'note') || '').trim();
   const shot = i.data.resolved?.attachments?.[option(i, 'screenshot')];
-  if (!raid) return editReply(i, env, 'Pick the raid from the list.');
-  if (!Number.isInteger(players) || players < 1 || players > raid.max) return editReply(i, env, `${raid.raid} is for 1 to ${raid.max} players. Check the team size.`);
-  if (!time) return editReply(i, env, 'Type the time as it shows in game, like 14:28.8 or 1:02:15.');
+  if (!board) return editReply(i, env, 'Pick the raid, boss or challenge from the list.');
+  if (board.sizes && !board.sizes.includes(players)) return editReply(i, env, `${board.raid} PBs are only kept for these team sizes: ${board.sizes.map(n => sizeText(String(n))).join(', ')}.`);
+  const time = board.level ? tidyLevel(option(i, 'time')) : tidyTime(option(i, 'time'), board.min);
+  if (!time) return editReply(i, env, board.level ? 'For deepest delve, type the level you reached, like 12.' : 'Type the time as it shows in game, like 14:28.8 or 1:02:15.');
   if (rsn && !/^[a-z0-9 -]{1,12}$/i.test(rsn)) return editReply(i, env, `"${clip(rsn, 40)}" can't be an RSN. Check the spelling.`);
   if (!shot) return editReply(i, env, 'Attach a screenshot of the time.');
   if (!IMAGE_TYPES.test(shot.content_type || '')) return editReply(i, env, 'The screenshot has to be an image (PNG, JPG, GIF or WebP).');
 
   const id = i.id;
   const player = displayName(i.member);
-  const checked = await sheet(env, { action: 'submit', id, player, playerId: user.id, rsn, raid: raid.raid, mode: raid.mode, players: sizeGroup(players), time, note });
+  const checked = await sheet(env, { action: 'submit', id, player, playerId: user.id, rsn, raid: board.raid, mode: board.mode, players: String(players), time, note });
   if (!checked.ok) return editReply(i, env, '\u26A0\uFE0F ' + checked.error);
 
   const image = await download(shot);
   const receipt = await discord(env, 'POST', `/channels/${i.channel_id}/messages`, {
-    content: `\u{1F4E5} <@${user.id}> submitted a PB: **${title(checked)}** in **${checked.time}** as **${checked.rsn}**. Waiting for a mod to check it.`,
+    content: `\u{1F4E5} <@${user.id}> submitted a PB: **${title(checked)}** ${result(checked)} as **${checked.rsn}**. Waiting for a mod to check it.`,
     allowed_mentions: NO_PINGS,
   }, image);
   const receiptUrl = messageUrl(i.guild_id, i.channel_id, receipt.id);
@@ -104,21 +132,21 @@ async function finishPb(i, env) {
     allowed_mentions: NO_PINGS,
   }, image);
   await sheet(env, { action: 'links', id, review: messageUrl(i.guild_id, env.REVIEW_CHANNEL_ID, review.id), receipt: receiptUrl }).catch(() => {});
-  return editReply(i, env, `\u2705 Sent **${title(checked)}** in **${checked.time}** for review as **${checked.rsn}**. I'll ping you when a mod has checked it.`);
+  return editReply(i, env, `\u2705 Sent **${title(checked)}** ${result(checked)} for review as **${checked.rsn}**. I'll ping you when a mod has checked it.`);
 }
 
 function reviewEmbed(s) {
   const fields = [
     { name: 'RSN', value: s.rsn, inline: true },
-    { name: 'Time', value: `**${s.time}**`, inline: true },
-    { name: 'Team size', value: sizeText(s.players), inline: true },
+    { name: isLevel(s.time) ? 'Level' : 'Time', value: `**${shown(s.time)}**`, inline: true },
+    ...(isSolo(s) ? [] : [{ name: 'Team size', value: sizeText(s.players), inline: true }]),
     { name: 'Discord', value: `<@${s.playerId}> (${s.player})`, inline: true },
-    { name: 'Their PB now', value: s.previous || 'None yet', inline: true },
-    { name: 'Clan record', value: s.best ? `${s.best} (${s.bestBy})` : 'None yet', inline: true },
+    { name: 'Their PB now', value: s.previous ? shown(s.previous) : 'None yet', inline: true },
+    { name: 'Clan record', value: s.best ? `${shown(s.best)} (${s.bestBy})` : 'None yet', inline: true },
   ];
   if (s.note) fields.push({ name: 'Note', value: clip(s.note, 1000) });
   fields.push({ name: 'Receipt', value: s.receiptUrl });
-  return { title: 'PB: ' + title(s), color: COLORS.pending, fields, footer: { text: 'Check the screenshot shows this time, raid, mode and team size, and the player\'s RSN.' } };
+  return { title: 'PB: ' + title(s), color: COLORS.pending, fields, footer: { text: `Check the screenshot shows ${isSolo(s) ? `this ${isLevel(s.time) ? 'level' : 'time'}, boss or challenge, and mode` : 'this time, raid, mode and team size'}, and the player\'s RSN.` } };
 }
 
 function reviewButtons(ref) {
@@ -154,11 +182,11 @@ async function finishApprove(i, env, id, channel, receipt) {
   if (!done.ok) return followUp(i, env, '\u26A0\uFE0F ' + done.error);
   const record = done.record ? ' \u{1F3C6} Clan record!' : '';
   await editReview(i, env, 'approved', `\u2705 Approved by ${reviewer}.${record}`);
-  await editReceipt(env, channel, receipt, `\u2705 **${done.rsn}**'s PB was approved: **${title(done)}** in **${done.time}**.${record}`);
+  await editReceipt(env, channel, receipt, `\u2705 **${done.rsn}**'s PB was approved: **${title(done)}** ${result(done)}.${record}`);
   await celebrate(i, env, channel, receipt);
-  const before = done.previous ? ` (was ${done.previous})` : '';
+  const before = done.previous ? ` (was ${shown(done.previous)})` : '';
   const site = env.SITE_URL ? ` See it on the site: <${env.SITE_URL}>` : '';
-  await notify(i, env, channel, receipt, done.playerId, `your **${title(done)}** PB of **${done.time}**${before} was approved.${record}${site}`);
+  await notify(i, env, channel, receipt, done.playerId, `your **${title(done)}** PB of **${shown(done.time)}**${before} was approved.${record}${site}`);
 }
 
 function rejectReason(i, env, ctx) {
@@ -174,8 +202,8 @@ async function finishReject(i, env, id, channel, receipt, reason) {
   const done = await sheet(env, { action: 'reject', id, reviewer, reason });
   if (!done.ok) return followUp(i, env, '\u26A0\uFE0F ' + done.error);
   await editReview(i, env, 'rejected', `\u274C Rejected by ${reviewer}: ${reason}`);
-  await editReceipt(env, channel, receipt, `\u274C **${done.rsn}**'s PB wasn't approved: **${title(done)}** in **${done.time}**.\nReason: ${reason}`);
-  await notify(i, env, channel, receipt, done.playerId, `your **${title(done)}** PB of **${done.time}** wasn't approved: ${reason}\nFix it and use /pb again.`);
+  await editReceipt(env, channel, receipt, `\u274C **${done.rsn}**'s PB wasn't approved: **${title(done)}** ${result(done)}.\nReason: ${reason}`);
+  await notify(i, env, channel, receipt, done.playerId, `your **${title(done)}** PB of **${shown(done.time)}** wasn't approved: ${reason}\nFix it and use /pb again.`);
 }
 
 async function editReview(i, env, status, line) {
@@ -222,21 +250,30 @@ function isMod(member, env) {
 
 // ------------------------------------------------------------------ times and team sizes
 
-// Tidies a typed time to m:ss or h:mm:ss, keeping the decimals if given. Returns '' if it isn't a raid time.
-function tidyTime(typed) {
+// Tidies a typed time to m:ss or h:mm:ss, keeping the decimals if given. Returns '' if it can't be right.
+function tidyTime(typed, min = 60) {
   const match = /^(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?:\.(\d{1,2}))?$/.exec(String(typed ?? '').trim());
   if (!match) return '';
   const total = Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]);
-  if (Number(match[3]) > 59 || (match[1] && Number(match[2]) > 59) || total < 60 || total > 6 * 3600) return '';
+  if (Number(match[3]) > 59 || (match[1] && Number(match[2]) > 59) || total < min || total > 6 * 3600) return '';
   const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = String(total % 60).padStart(2, '0');
   const decimals = (match[4] || '').replace(/(\d)0$/, '$1');   // 14:28.80 is 14:28.8
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + s + (decimals ? '.' + decimals : '');
 }
 
-// The game keeps PBs per team size, with the biggest Chambers teams grouped together.
-const sizeGroup = n => (n >= 24 ? '24+' : n >= 16 ? '16-23' : n >= 11 ? '11-15' : String(n));
-const sizeText = size => (size === '1' ? 'Solo' : size + ' players');
-const title = s => `${s.raid}${s.mode === 'Normal' ? '' : ': ' + s.mode} (${sizeText(s.players)})`;
+// A typed level as a plain whole number: 12 or "delve 12" is 12. Returns '' if it isn't one.
+// Times always have a colon, so a plain number is always a level, here and in the sheet script.
+function tidyLevel(typed) {
+  const match = /^(?:delve\s*|level\s*)?0*([1-9]\d{0,2})$/i.exec(String(typed ?? '').trim());
+  return match ? match[1] : '';
+}
+const isLevel = time => /^\d+$/.test(time);
+const shown = time => (isLevel(time) ? 'Delve ' + time : time);
+const result = s => `${isLevel(s.time) ? 'at' : 'in'} **${shown(s.time)}**`;
+
+const sizeText = size => ({ 1: 'Solo', 2: 'Duo', 3: 'Trio' })[size] || size + ' players';
+const isSolo = s => !Object.values(BOARDS).find(board => board.raid === s.raid)?.sizes;
+const title = s => `${s.raid}${s.mode === 'Normal' ? '' : ': ' + s.mode}${isSolo(s) ? '' : ` (${sizeText(s.players)})`}`;
 
 // ------------------------------------------------------------------ the PB sheet
 
@@ -336,7 +373,8 @@ async function selfCheck(env) {
 
 // ------------------------------------------------------------------ small helpers
 
-const option = (i, name) => i.data?.options?.find(o => o.name === name)?.value;
+// /pb raid, boss and waves are subcommands, so what the player filled in is one level down.
+const option = (i, name) => i.data?.options?.[0]?.options?.find(o => o.name === name)?.value;
 const message = content => ({ type: 4, data: { content, flags: EPHEMERAL, allowed_mentions: NO_PINGS } });
 const json = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '\u2026' : s);
