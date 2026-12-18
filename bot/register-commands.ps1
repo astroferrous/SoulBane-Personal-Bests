@@ -11,7 +11,8 @@ param(
 $secure = Read-Host -Prompt 'Bot token (from the Bot page of the Discord Developer Portal)' -AsSecureString
 $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
 
-# The values match BOARDS in worker.js. Discord allows up to 25 choices in each list.
+# The values match RAIDS and WAVES in worker.js. Discord allows up to 25 choices in each list.
+# The bosses aren't listed here: the bot suggests them from worker.js as the player types.
 $raids = @(
   @{ name = 'Chambers of Xeric'; value = 'cox' },
   @{ name = 'Chambers of Xeric: Challenge Mode'; value = 'cox-cm' },
@@ -21,30 +22,6 @@ $raids = @(
   @{ name = 'Tombs of Amascut: Expert Mode'; value = 'toa-expert' },
   @{ name = 'The Fractured Archive'; value = 'tfa' }
 )
-$bosses = @(
-  @{ name = 'Alchemical Hydra'; value = 'hydra' },
-  @{ name = 'Amoxliatl'; value = 'amoxliatl' },
-  @{ name = 'Araxxor'; value = 'araxxor' },
-  @{ name = 'Duke Sucellus'; value = 'duke' },
-  @{ name = 'Duke Sucellus: Awakened'; value = 'duke-awakened' },
-  @{ name = 'Doom of Mokhaiotl: Delves 1-8'; value = 'doom' },
-  @{ name = 'Doom of Mokhaiotl: Deepest delve'; value = 'doom-delve' },
-  @{ name = 'The Leviathan'; value = 'leviathan' },
-  @{ name = 'The Leviathan: Awakened'; value = 'leviathan-awakened' },
-  @{ name = 'Grotesque Guardians'; value = 'guardians' },
-  @{ name = 'The Gauntlet'; value = 'gauntlet' },
-  @{ name = 'Corrupted Gauntlet'; value = 'corrupted-gauntlet' },
-  @{ name = 'Hespori'; value = 'hespori' },
-  @{ name = 'Mimic'; value = 'mimic' },
-  @{ name = 'Phantom Muspah'; value = 'muspah' },
-  @{ name = 'Maggot King'; value = 'maggot-king' },
-  @{ name = 'Vardorvis'; value = 'vardorvis' },
-  @{ name = 'Vardorvis: Awakened'; value = 'vardorvis-awakened' },
-  @{ name = 'Vorkath'; value = 'vorkath' },
-  @{ name = 'The Whisperer'; value = 'whisperer' },
-  @{ name = 'The Whisperer: Awakened'; value = 'whisperer-awakened' },
-  @{ name = 'Zulrah'; value = 'zulrah' }
-)
 $waves = @(
   @{ name = 'Fortis Colosseum'; value = 'colosseum' },
   @{ name = 'The Inferno'; value = 'inferno' },
@@ -52,8 +29,10 @@ $waves = @(
 )
 $sizes = @(
   @{ name = 'Solo'; value = 1 }, @{ name = 'Duo'; value = 2 }, @{ name = 'Trio'; value = 3 },
-  @{ name = '5 players'; value = 5 }, @{ name = '8 players'; value = 8 }
+  @{ name = '4 players'; value = 4 }, @{ name = '5 players'; value = 5 }, @{ name = '8 players'; value = 8 }
 )
+
+$bossSizes = @($sizes[0], $sizes[1])
 
 $time = @{ type = 3; name = 'time'; description = 'Your time as it shows in game, like 14:28.8'; required = $true; max_length = 12 }
 $bossTime = @{ type = 3; name = 'time'; description = 'Your time, like 1:08.4. For deepest delve, the level you reached'; required = $true; max_length = 12 }
@@ -72,8 +51,10 @@ $commands = @(
         @{ type = 4; name = 'players'; description = 'Team size'; required = $true; choices = $sizes },
         $time, $raidShot, $rsn, $note) },
       @{ type = 1; name = 'boss'; description = 'Submit a boss PB'; options = @(
-        @{ type = 3; name = 'boss'; description = 'Which boss'; required = $true; choices = $bosses },
-        $bossTime, $shot, $rsn, $note) },
+        @{ type = 3; name = 'boss'; description = 'Start typing the boss, then pick it'; required = $true; autocomplete = $true },
+        $bossTime, $shot,
+        @{ type = 4; name = 'players'; description = 'Only for Yama and the Royal Titans: solo or duo'; required = $false; choices = $bossSizes },
+        $rsn, $note) },
       @{ type = 1; name = 'waves'; description = 'Submit a Colosseum, Inferno or Fight Cave PB'; options = @(
         @{ type = 3; name = 'challenge'; description = 'Which one'; required = $true; choices = $waves },
         $time, $shot, $rsn, $note) }

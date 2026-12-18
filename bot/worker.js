@@ -1,7 +1,7 @@
 /**
  * SoulBane PB bot: a Discord bot for raid, boss and wave personal bests.
  *
- * Players type /pb raid, /pb boss or /pb waves with the time and a screenshot (and the team size for a raid). The bot posts a receipt in the channel they
+ * Players type /pb raid, /pb boss or /pb waves with the time and a screenshot (and the team size for a raid, Yama or the Royal Titans). The bot posts a receipt in the channel they
  * used and sends the screenshot to a private review channel with Approve and Reject buttons. Approve puts the time
  * on the PB sheet, which the website reads; Reject asks the mod for a reason. Either way, the player is pinged.
  *
@@ -24,21 +24,24 @@ const COLORS = { pending: 0xe9c046, approved: 0x4fb35a, rejected: 0xd9463e };
 const APPROVED_REACTIONS = ['\u{1F47B}', '\u{1F3C6}'];   // ghost, trophy: added to an approved receipt, in this order
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 
-// Everything /pb accepts. The keys match the choices in register-commands.ps1, and the names, modes and team sizes
-// match js/config.js on the website. No sizes means it's solo. min is the shortest time accepted, in seconds
-// (60 if it isn't given), and level means the highest level reached counts instead of a time.
-const BOARDS = {
+// Everything /pb accepts. The names, modes and team sizes match js/config.js on the website. No sizes means it's solo.
+// min is the shortest time accepted, in seconds (60 if it isn't given), and level means the highest level reached
+// counts instead of a time. The raids and waves are also listed in register-commands.ps1. The bosses aren't: there are more
+// than the 25 Discord allows in a list, so /pb boss searches them as the player types. aka adds short names to search by.
+const RAIDS = {
   'cox': { raid: 'Chambers of Xeric', mode: 'Normal', sizes: [1, 2, 3, 5, 8] },
   'cox-cm': { raid: 'Chambers of Xeric', mode: 'Challenge Mode', sizes: [1, 2, 3, 5, 8] },
-  'tob': { raid: 'Theatre of Blood', mode: 'Normal', sizes: [2, 3, 5] },
-  'tob-hm': { raid: 'Theatre of Blood', mode: 'Hard Mode', sizes: [2, 3, 5] },
+  'tob': { raid: 'Theatre of Blood', mode: 'Normal', sizes: [2, 3, 4, 5] },
+  'tob-hm': { raid: 'Theatre of Blood', mode: 'Hard Mode', sizes: [2, 3, 4, 5] },
   'toa': { raid: 'Tombs of Amascut', mode: 'Normal', sizes: [1, 2, 3, 8] },
   'toa-expert': { raid: 'Tombs of Amascut', mode: 'Expert Mode', sizes: [1, 2, 3, 8] },
   'tfa': { raid: 'The Fractured Archive', mode: 'Normal', sizes: [2, 3, 5, 8] },
-
+};
+const BOSSES = {
   'hydra': { raid: 'Alchemical Hydra', mode: 'Normal', min: 5 },
   'amoxliatl': { raid: 'Amoxliatl', mode: 'Normal', min: 5 },
   'araxxor': { raid: 'Araxxor', mode: 'Normal', min: 5 },
+  'demonic-brutus': { raid: 'Demonic Brutus', mode: 'Normal', min: 5 },
   'duke': { raid: 'Duke Sucellus', mode: 'Normal', min: 5 },
   'duke-awakened': { raid: 'Duke Sucellus', mode: 'Awakened', min: 5 },
   'doom': { raid: 'Doom of Mokhaiotl', mode: 'Delves 1-8', min: 60 },
@@ -47,22 +50,28 @@ const BOARDS = {
   'leviathan-awakened': { raid: 'The Leviathan', mode: 'Awakened', min: 5 },
   'guardians': { raid: 'Grotesque Guardians', mode: 'Normal', min: 5 },
   'gauntlet': { raid: 'The Gauntlet', mode: 'Normal', min: 5 },
-  'corrupted-gauntlet': { raid: 'Corrupted Gauntlet', mode: 'Normal', min: 5 },
+  'corrupted-gauntlet': { raid: 'Corrupted Gauntlet', mode: 'Normal', min: 5, aka: 'cg' },
   'hespori': { raid: 'Hespori', mode: 'Normal', min: 5 },
   'mimic': { raid: 'Mimic', mode: 'Normal', min: 5 },
   'muspah': { raid: 'Phantom Muspah', mode: 'Normal', min: 5 },
   'maggot-king': { raid: 'Maggot King', mode: 'Normal', min: 5 },
+  'mad-angel': { raid: 'Mad Angel', mode: 'Normal', min: 5 },
+  'phosani': { raid: 'Phosani\'s Nightmare', mode: 'Normal', min: 5, aka: 'pnm' },
+  'titans': { raid: 'Royal Titans', mode: 'Normal', sizes: [1, 2], min: 5 },
   'vardorvis': { raid: 'Vardorvis', mode: 'Normal', min: 5 },
   'vardorvis-awakened': { raid: 'Vardorvis', mode: 'Awakened', min: 5 },
   'vorkath': { raid: 'Vorkath', mode: 'Normal', min: 5 },
   'whisperer': { raid: 'The Whisperer', mode: 'Normal', min: 5 },
   'whisperer-awakened': { raid: 'The Whisperer', mode: 'Awakened', min: 5 },
+  'yama': { raid: 'Yama', mode: 'Normal', sizes: [1, 2], min: 5 },
   'zulrah': { raid: 'Zulrah', mode: 'Normal', min: 5 },
-
+};
+const WAVES = {
   'colosseum': { raid: 'Fortis Colosseum', mode: 'Normal' },
   'inferno': { raid: 'The Inferno', mode: 'Normal' },
   'fight-cave': { raid: 'TzHaar Fight Cave', mode: 'Normal' },
 };
+const BOARDS = { ...RAIDS, ...BOSSES, ...WAVES };
 
 export default {
   async fetch(request, env, ctx) {
@@ -85,12 +94,30 @@ export default {
 function route(i, env, ctx) {
   if (i.type === 1) return { type: 1 };                                      // Discord's PING when you save the URL
   if (i.type === 2 && i.data.name === 'pb') return pb(i, env, ctx);
+  if (i.type === 4) return { type: 8, data: { choices: findBosses(option(i, 'boss')).slice(0, 25).map(([value, board]) => ({ name: boardName(board), value })) } };
   if (i.type === 3) return button(i, env, ctx);
   if (i.type === 5) return rejectReason(i, env, ctx);
   return message('That command isn\'t supported.');
 }
 
 // ------------------------------------------------------------------ /pb
+
+// The bosses whose name, key or short name contains what's typed, for the suggestions under /pb boss.
+const plain = s => String(s ?? '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function findBosses(typed) {
+  return Object.entries(BOSSES).filter(([value, board]) => plain(`${boardName(board)} ${value} ${board.aka || ''}`).includes(plain(typed)));
+}
+
+// The board a player picked. Discord also lets them send a boss they typed without picking a suggestion, so take it if it's clear.
+function pickedBoard(i) {
+  const picked = option(i, 'raid') || option(i, 'challenge');
+  if (picked) return BOARDS[picked];
+  const typed = option(i, 'boss');
+  if (!plain(typed)) return undefined;
+  const found = findBosses(typed);
+  const exact = found.find(([value, board]) => [value, boardName(board), board.aka || value].some(name => plain(name) === plain(typed)));
+  return (exact || (found.length === 1 ? found[0] : []))[1];
+}
 
 function pb(i, env, ctx) {
   // The sheet and Discord's file uploads can take longer than the 3 seconds Discord allows,
@@ -102,12 +129,13 @@ function pb(i, env, ctx) {
 async function finishPb(i, env) {
   if (!i.member) return editReply(i, env, 'Use /pb in the clan server, not in a DM.');
   const user = i.member.user;
-  const board = BOARDS[option(i, 'raid') || option(i, 'boss') || option(i, 'challenge')];
+  const board = pickedBoard(i);
   const players = board?.sizes ? Number(option(i, 'players')) : 1;
   const rsn = String(option(i, 'rsn') || '').trim().replace(/[\s_]+/g, ' ');
   const note = String(option(i, 'note') || '').trim();
   const shot = i.data.resolved?.attachments?.[option(i, 'screenshot')];
-  if (!board) return editReply(i, env, 'Pick the raid, boss or challenge from the list.');
+  if (!board) return editReply(i, env, 'Pick the raid, boss or challenge from the list. For a boss, start typing its name and pick it from the suggestions.');
+  if (board.sizes && !option(i, 'players')) return editReply(i, env, `${board.raid} has a leaderboard for each team size. Use /pb again and fill in the players option.`);
   if (board.sizes && !board.sizes.includes(players)) return editReply(i, env, `${board.raid} PBs are only kept for these team sizes: ${board.sizes.map(n => sizeText(String(n))).join(', ')}.`);
   const time = board.level ? tidyLevel(option(i, 'time')) : tidyTime(option(i, 'time'), board.min);
   if (!time) return editReply(i, env, board.level ? 'For deepest delve, type the level you reached, like 12.' : 'Type the time as it shows in game, like 14:28.8 or 1:02:15.');
@@ -146,7 +174,7 @@ function reviewEmbed(s) {
   ];
   if (s.note) fields.push({ name: 'Note', value: clip(s.note, 1000) });
   fields.push({ name: 'Receipt', value: s.receiptUrl });
-  return { title: 'PB: ' + title(s), color: COLORS.pending, fields, footer: { text: `Check the screenshot shows ${isSolo(s) ? `this ${isLevel(s.time) ? 'level' : 'time'}, boss or challenge, and mode` : 'this time, raid, mode and team size'}, and the player\'s RSN.` } };
+  return { title: 'PB: ' + title(s), color: COLORS.pending, fields, footer: { text: `Check the screenshot shows ${isSolo(s) ? `this ${isLevel(s.time) ? 'level' : 'time'}, boss or challenge, and mode` : 'this time, raid or boss, mode and team size'}, and the player\'s RSN.` } };
 }
 
 function reviewButtons(ref) {
@@ -273,7 +301,8 @@ const result = s => `${isLevel(s.time) ? 'at' : 'in'} **${shown(s.time)}**`;
 
 const sizeText = size => ({ 1: 'Solo', 2: 'Duo', 3: 'Trio' })[size] || size + ' players';
 const isSolo = s => !Object.values(BOARDS).find(board => board.raid === s.raid)?.sizes;
-const title = s => `${s.raid}${s.mode === 'Normal' ? '' : ': ' + s.mode}${isSolo(s) ? '' : ` (${sizeText(s.players)})`}`;
+const boardName = s => s.raid + (s.mode === 'Normal' ? '' : ': ' + s.mode);
+const title = s => `${boardName(s)}${isSolo(s) ? '' : ` (${sizeText(s.players)})`}`;
 
 // ------------------------------------------------------------------ the PB sheet
 

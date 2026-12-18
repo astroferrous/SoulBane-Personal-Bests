@@ -11,18 +11,19 @@ const SITE = {
 // item is the OSRS Wiki file name of its picture, and color lights its alcove.
 const RAIDS = [
   { id: 'cox', name: 'Chambers of Xeric', modes: ['Normal', 'Challenge Mode'], sizes: ['1', '2', '3', '5', '8'], color: '#7fb23a', item: 'Twisted bow' },
-  { id: 'tob', name: 'Theatre of Blood', modes: ['Normal', 'Hard Mode'], sizes: ['2', '3', '5'], color: '#d2353a', item: 'Scythe of Vitur' },
+  { id: 'tob', name: 'Theatre of Blood', modes: ['Normal', 'Hard Mode'], sizes: ['2', '3', '4', '5'], color: '#d2353a', item: 'Scythe of Vitur' },
   { id: 'toa', name: 'Tombs of Amascut', modes: ['Normal', 'Expert Mode'], sizes: ['1', '2', '3', '8'], color: '#e0a83a', item: "Tumeken's shadow" },
   { id: 'tfa', name: 'The Fractured Archive', modes: ['Normal'], sizes: ['2', '3', '5', '8'], color: '#3fb8b0', item: 'Obligator' },
 ];
 
-// Bosses and waves are solo, with one Normal mode unless modes says otherwise.
+// Bosses and waves are solo with one Normal mode, unless sizes or modes says otherwise.
 // levelMode is a mode that ranks the highest level reached instead of the fastest time.
 const solo = entry => ({ modes: ['Normal'], sizes: ['1'], ...entry });
 const BOSSES = [
   { name: 'Alchemical Hydra', item: "Hydra's claw" },
   { name: 'Amoxliatl', item: 'Glacial temotli' },
   { name: 'Araxxor', item: 'Noxious halberd' },
+  { name: 'Demonic Brutus', item: 'Brutus slippers' },
   { name: 'Duke Sucellus', modes: ['Normal', 'Awakened'], item: 'Magus ring' },
   { name: 'Doom of Mokhaiotl', modes: ['Delves 1-8', 'Deepest delve'], levelMode: 'Deepest delve', item: 'Avernic treads' },
   { name: 'The Leviathan', modes: ['Normal', 'Awakened'], item: 'Venator ring' },
@@ -33,9 +34,13 @@ const BOSSES = [
   { name: 'Mimic', item: 'Mimic' },
   { name: 'Phantom Muspah', item: 'Ancient sceptre' },
   { name: 'Maggot King', item: 'Elder venator fang' },
+  { name: 'Mad Angel', item: 'Hallowfell' },
+  { name: "Phosani's Nightmare", item: 'Slepey tablet' },
+  { name: 'Royal Titans', sizes: ['1', '2'], item: 'Twinflame staff' },
   { name: 'Vardorvis', modes: ['Normal', 'Awakened'], item: 'Ultor ring' },
   { name: 'Vorkath', item: "Vorkath's head" },
   { name: 'The Whisperer', modes: ['Normal', 'Awakened'], item: 'Bellator ring' },
+  { name: 'Yama', sizes: ['1', '2'], item: 'Soulflame horn' },
   { name: 'Zulrah', item: 'Tanzanite fang' },
 ].map(solo);
 const WAVES = [

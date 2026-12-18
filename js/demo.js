@@ -13,6 +13,7 @@ Chambers of Xeric|Challenge Mode|3|Kiwi Sauce+Mr Mantis+Lord Dunk 33:27.6, Velve
 Chambers of Xeric|Challenge Mode|5|Lord Dunk+Kiwi Sauce+Zaros Kid+Rngesus Pls+Mr Mantis 29:43.2
 Theatre of Blood|Normal|2|Mr Mantis+Lord Dunk 27:48.6
 Theatre of Blood|Normal|3|Kiwi Sauce+Velvet Moth+Tanky Tim 21:30.0, Purp Hunter+Dmg Taker+Iron Fenrir 24:57.0
+Theatre of Blood|Normal|4|Kiwi Sauce+Lord Dunk+Mr Mantis+Zaros Kid 18:22.2
 Theatre of Blood|Normal|5|Kiwi Sauce+Velvet Moth+Lord Dunk+Mr Mantis+Tanky Tim 16:19.8, Zaros Kid+Rngesus Pls+Purp Hunter+Dmg Taker+Iron Fenrir 17:55.2
 Theatre of Blood|Hard Mode|3|Lord Dunk+Mr Mantis+Velvet Moth 27:03.6
 Theatre of Blood|Hard Mode|5|Kiwi Sauce+Velvet Moth+Lord Dunk+Mr Mantis+Zaros Kid 22:46.2
@@ -29,6 +30,7 @@ The Fractured Archive|Normal|5|Lord Dunk+Mr Mantis+Kiwi Sauce+Velvet Moth+Zaros 
 Alchemical Hydra|Normal|1|Velvet Moth 1:19.2, Purp Hunter 1:27.6, Dmg Taker 1:41.4, Iron Fenrir 1:58.2
 Amoxliatl|Normal|1|Iron Fenrir 0:58.8, Tanky Tim 1:10.2
 Araxxor|Normal|1|Kiwi Sauce 1:08.4, Lord Dunk 1:13.2, Purp Hunter 1:25.8
+Demonic Brutus|Normal|1|Velvet Moth 1:52.8, Dmg Taker 2:14.4
 Duke Sucellus|Normal|1|Mr Mantis 1:29.4, Velvet Moth 1:36.6
 Duke Sucellus|Awakened|1|Kiwi Sauce 3:04.2
 Doom of Mokhaiotl|Delves 1-8|1|Kiwi Sauce 8:21.6, Mr Mantis 9:34.8
@@ -41,11 +43,17 @@ Corrupted Gauntlet|Normal|1|Iron Fenrir 6:43.2, Rngesus Pls 7:08.4, Zaros Kid 7:
 Hespori|Normal|1|Purp Hunter 0:42.6
 Phantom Muspah|Normal|1|Tanky Tim 2:07.8, Velvet Moth 2:19.2
 Maggot King|Normal|1|Mr Mantis 1:22.8, Zaros Kid 1:37.2
+Mad Angel|Normal|1|Lord Dunk 1:21.6, Rngesus Pls 1:34.2
+Phosani's Nightmare|Normal|1|Kiwi Sauce 5:38.4, Velvet Moth 6:07.2
+Royal Titans|Normal|1|Tanky Tim 2:25.2
+Royal Titans|Normal|2|Purp Hunter+Iron Fenrir 1:13.8
 Vardorvis|Normal|1|Velvet Moth 1:01.2, Kiwi Sauce 1:06.0, Lord Dunk 1:06.0
 Vardorvis|Awakened|1|Velvet Moth 1:49.2
 Vorkath|Normal|1|Zaros Kid 1:09.6, Dmg Taker 1:18.0, Tanky Tim 1:30.6
 The Whisperer|Normal|1|Mr Mantis 2:01.8, Kiwi Sauce 2:13.2
 The Whisperer|Awakened|1|Kiwi Sauce 3:27.6
+Yama|Normal|1|Mr Mantis 4:03.6, Kiwi Sauce 4:21.0
+Yama|Normal|2|Lord Dunk+Zaros Kid 2:43.8
 Zulrah|Normal|1|Kiwi Sauce 0:59.4, Purp Hunter 1:07.8, Rngesus Pls 1:14.4, Velvet Moth 1:16.8, Tanky Tim 1:21.0, Zaros Kid 1:29.4, Iron Fenrir 1:40.2
 Fortis Colosseum|Normal|1|Velvet Moth 25:13.8, Kiwi Sauce 27:40.2
 The Inferno|Normal|1|Kiwi Sauce 58:36.6, Lord Dunk 1:07:22.8, Mr Mantis 1:15:04.2

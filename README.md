@@ -12,8 +12,8 @@ Raid, boss and wave personal bests for the SoulBane OSRS clan. Players submit a 
 
 ## How it works
 
-- **Players** type `/pb raid`, `/pb boss` or `/pb waves`, pick which one, and fill in the time and a screenshot, plus the team size for a raid. For Doom's deepest delve they fill in the level instead of a time. The first time they also fill in their RSN; the bot remembers it. A time that doesn't beat their current PB is refused straight away.
-- **Mods** see the screenshot in a private review channel, with the RSN, time, team size for a raid, the player's current PB and the clan record. **Approve** puts the time on the sheet, and the website shows it within a couple of minutes. **Reject** asks for a reason.
+- **Players** type `/pb raid`, `/pb boss` or `/pb waves`, pick which one (bosses are suggested as they type), and fill in the time and a screenshot, plus the team size for a raid, Yama or the Royal Titans. For Doom's deepest delve they fill in the level instead of a time. The first time they also fill in their RSN; the bot remembers it. A time that doesn't beat their current PB is refused straight away.
+- **Mods** see the screenshot in a private review channel, with the RSN, time, team size if it has one, the player's current PB and the clan record. **Approve** puts the time on the sheet, and the website shows it within a couple of minutes. **Reject** asks for a reason.
 - **The result** is added to the player's receipt and posted as a reply that pings them, with the reason if it was rejected.
 
 | Piece | Where it runs | File |
@@ -91,15 +91,15 @@ The sheet gets two tabs the first time the bot uses it. **PBs** is what the webs
 
 ## Fixing times by hand
 
-Edit the **PBs** tab in the sheet: one row per player for each raid or boss, mode and team size (1 for solo, which is every boss and wave challenge). For Doom's deepest delve, the Time column is just the level, such as `12`. Delete a row to remove a PB, or change the RSN after a name change. Names and modes have to match `js/config.js`. Players with the same time show as one team if their dates are within 7 days; if a late submission splits a team, give its rows the same date. The site says how many rows it couldn't read, if any.
+Edit the **PBs** tab in the sheet: one row per player for each raid or boss, mode and team size (1 for solo, which is every wave challenge and every boss except duo Yama and Royal Titans). For Doom's deepest delve, the Time column is just the level, such as `12`. Delete a row to remove a PB, or change the RSN after a name change. Names and modes have to match `js/config.js`. Players with the same time show as one team if their dates are within 7 days; if a late submission splits a team, give its rows the same date. The site says how many rows it couldn't read, if any.
 
 ## Adding a boss or changing team sizes
 
 1. Add it to `js/config.js`.
-2. Add it to `BOARDS` in `bot/worker.js`, and paste the file into the Worker again.
-3. Add it to the lists in `bot/register-commands.ps1`, and run the script again. Discord allows 25 choices in each list; the boss list has 22.
+2. Add it to `RAIDS`, `BOSSES` or `WAVES` in `bot/worker.js`, and paste the file into the Worker again.
+3. For a raid, a wave challenge or a new team size, update the lists in `bot/register-commands.ps1` too, and run the script again. A solo boss doesn't need this: the bot suggests bosses straight from `worker.js`.
 
-The tests below check that all three match.
+The tests below check that they match.
 
 ## Testing
 

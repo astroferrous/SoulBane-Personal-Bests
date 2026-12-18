@@ -102,9 +102,9 @@ async function send(interaction) {
 }
 const member = (id, roles = [], perms = '0', nick = null) => ({ user: { id, username: 'user' + id, global_name: 'Player ' + id }, nick, roles, permissions: perms });
 let nextSub = 1000;
-// players is for raids only: leave it null for a boss or a wave challenge.
+// players is for raids and the bosses with team sizes: leave it null for the others.
 const pb = (m, board, players, time, extra = {}) => {
-  const kind = players ? 'raid' : /^(colosseum|inferno|fight-cave)$/.test(board) ? 'waves' : 'boss';
+  const kind = /^(cox|tob|toa|tfa)/.test(board) ? 'raid' : /^(colosseum|inferno|fight-cave)$/.test(board) ? 'waves' : 'boss';
   const id = String(++nextSub);
   return send({ type: 2, id, token: 'tok' + id, guild_id: 'g1', channel_id: '700', member: extra.dm ? undefined : m, data: { name: 'pb',
     options: [{ type: 1, name: kind, options: [{ name: kind === 'waves' ? 'challenge' : kind, value: board }, ...(players ? [{ name: 'players', value: players }] : []), { name: 'time', value: time }, { name: 'screenshot', value: 'a1' },
@@ -143,7 +143,7 @@ for (const [time, why] of [['1428', 'no colon'], ['14:75', '75 seconds'], ['fast
   check(`A time that can't be right is refused (${why})`, reply(r).includes('Type the time') && !posted(r, 700), reply(r));
 }
 r = await pb(ann, 'tob', 6, '15:00');
-check('A team size without a leaderboard is refused', reply(r).includes('Theatre of Blood PBs are only kept for these team sizes: Duo, Trio, 5 players.'), reply(r));
+check('A team size without a leaderboard is refused', reply(r).includes('Theatre of Blood PBs are only kept for these team sizes: Duo, Trio, 4 players, 5 players.'), reply(r));
 r = await pb(ann, 'tob', 3, '15:00', { type: 'application/pdf' });
 check('A file that isn\'t an image is refused', reply(r).includes('has to be an image'), reply(r));
 r = await pb(ann, 'tob', 3, '15:00', { rsn: 'bad@name!' });
@@ -187,6 +187,30 @@ const zulrah = Object.fromEntries(posted(r, 900).payload.embeds[0].fields.map(f 
 check('A boss needs no team size, and can take under a minute', reply(r).startsWith('✅ Sent **Zulrah** in **0:59.4** for review') && !('Team size' in zulrah), reply(r));
 r = await press(mod, 'approve:' + refOf(r));
 check('An approved boss PB reaches the website as solo', site().pbs.at(-1).raid === 'Zulrah' && site().pbs.at(-1).players === '1', JSON.stringify(site().pbs.at(-1)));
+r = await pb(bob, 'yama', null, '4:03.6');
+check('Yama asks for the team size', reply(r).includes('fill in the players option') && !posted(r, 700), reply(r));
+r = await pb(bob, 'yama', 3, '4:03.6');
+check('Yama refuses a trio', reply(r).includes('only kept for these team sizes: Solo, Duo.'), reply(r));
+r = await pb(bob, 'yama', 1, '4:03.6');
+check('A solo Yama is named as solo', reply(r).includes('**Yama (Solo)** in **4:03.6**'), reply(r));
+await press(mod, 'approve:' + refOf(r));
+r = await pb(bob, 'yama', 2, '4:30');
+await press(mod, 'approve:' + refOf(r));
+check('Solo and duo Yama are separate PBs', site().pbs.filter(p => p.raid === 'Yama').map(p => p.players + ' ' + p.time).join() === '1 4:03.6,2 4:30', JSON.stringify(site().pbs));
+for (const [typed, name] of [['Phosanis Nightmare', 'Phosani\'s Nightmare'], ['PNM', 'Phosani\'s Nightmare'], ['demonic', 'Demonic Brutus'], ['Duke Sucellus', 'Duke Sucellus'], ['mad angel', 'Mad Angel']]) {
+  r = await pb(bob, typed, null, '5:38.4');
+  check(`A boss typed as "${typed}" without picking it is understood`, reply(r).includes(`**${name}** in`), reply(r));
+}
+for (const typed of ['gauntlets', 'awakened', 'constructor', '!']) {
+  r = await pb(bob, typed, null, '5:38.4');
+  check(`An unclear boss ("${typed}") is refused`, reply(r).includes('Pick the raid, boss or challenge') && !posted(r, 700), reply(r));
+}
+const suggest = async typed => (await send({ type: 4, id: '9', token: 't', member: bob, data: { name: 'pb', options: [{ type: 1, name: 'boss', options: [{ name: 'boss', value: typed, focused: true }] }] } })).body;
+let list = await suggest('');
+check('Bosses are suggested before typing, no more than Discord\'s 25', list.type === 8 && list.data.choices.length === 25 && list.data.choices.every(c => c.name && c.value), JSON.stringify(list));
+check('Typing narrows the bosses', (await suggest('YAM')).data.choices.map(c => c.value).join() === 'yama' && (await suggest('whisp')).data.choices.map(c => c.name).join() === 'The Whisperer,The Whisperer: Awakened', JSON.stringify(await suggest('whisp')));
+check('Short names and missing apostrophes are found', (await suggest('pnm')).data.choices[0]?.value === 'phosani' && (await suggest('phosanis')).data.choices[0]?.value === 'phosani');
+check('Nothing matching suggests nothing', (await suggest('zzz')).data.choices.length === 0);
 r = await pb(bob, 'duke-awakened', null, '3:04.2');
 check('Awakened bosses are named', reply(r).includes('**Duke Sucellus: Awakened**'), reply(r));
 r = await pb(bob, 'inferno', null, '1:02:15.6');
@@ -249,10 +273,11 @@ check('A missing SHEET_URL is explained', reply(r).includes('SHEET_URL isn\'t se
 report = await (await worker.fetch(new Request('https://bot.test/check'), env, { waitUntil() {} })).text();
 check('/check spots the missing setting', report.includes('FIX   SHEET_URL is MISSING'), report);
 
-const inWorker = [...source.matchAll(/^ {2}'([a-z-]+)': \{ raid:/gm)].map(m => m[1]).join(), inCommand = [...ps.matchAll(/value = '([a-z-]+)'/g)].map(m => m[1]).join();
+const listed = source.replace(/^const BOSSES = \{[^]*?^\};/m, '');   // /pb boss suggests from worker.js instead
+const inWorker = [...listed.matchAll(/^ {2}'([a-z-]+)': \{ raid:/gm)].map(m => m[1]).join(), inCommand = [...ps.matchAll(/value = '([a-z-]+)'/g)].map(m => m[1]).join();
 check('The command\'s lists match the bot\'s', inWorker === inCommand && inWorker.length > 0, inWorker + ' / ' + inCommand);
-check('No list is over Discord\'s 25 choices', [...ps.matchAll(/^\$(?:raids|bosses|waves) = @\(([^]*?)^\)/gm)].map(m => m[1].match(/value =/g).length).every(n => n <= 25));
-const botBoards = [...source.matchAll(/raid: '([^']+)', mode: '([^']+)'(?:, sizes: \[([^\]]+)\])?(.*)/g)].map(m => [m[1], m[2], (m[3] || '1').replace(/ /g, ''), m[4].includes('level: true')].join('|')).sort().join();
+check('No list is over Discord\'s 25 choices', [...ps.matchAll(/^\$(?:raids|waves) = @\(([^]*?)^\)/gm)].map(m => m[1].match(/value =/g).length).every(n => n <= 25));
+const botBoards = [...source.matchAll(/raid: '((?:[^'\\]|\\.)+)', mode: '([^']+)'(?:, sizes: \[([^\]]+)\])?(.*)/g)].map(m => [m[1].replace(/\\/g, ''), m[2], (m[3] || '1').replace(/ /g, ''), m[4].includes('level: true')].join('|')).sort().join();
 const siteBoards = new Function(config + '; return ACTIVITIES;')().flatMap(x => x.modes.map(m => [x.name, m, x.sizes.join(), m === x.levelMode].join('|'))).sort().join();
 check('The website\'s names, modes and team sizes match the bot\'s', botBoards === siteBoards, botBoards + ' / ' + siteBoards);
 

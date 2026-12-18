@@ -112,29 +112,30 @@ function raidsPage(boards, [raidId, modeId]) {
 // ------------------------------------------------------------ Bosses and Waves
 const SHOWN = 5;   // runs shown on a card before "Show all"
 
-// A card's rankings, one table for each mode.
-function soloBoards(boards, activity) {
-  return activity.modes.map(mode => {
-    const runs = boards.board(activity, mode, '1');
+// A card's rankings, one table for each mode and team size.
+function cardBoards(boards, activity) {
+  return activity.modes.flatMap(mode => activity.sizes.map(size => {
+    const runs = boards.board(activity, mode, size);
+    const label = [activity.modes.length > 1 && mode, activity.sizes.length > 1 && sizeText(size)].filter(Boolean).join(', ');
     const table = runs.length ? rankTable(runs.slice(0, SHOWN)) : h('p', { class: 'empty' }, 'No times yet.');
     let more = null;
     if (runs.length > SHOWN) {
       more = h('button', { class: 'chip more', type: 'button' }, `Show all ${runs.length}`);
       more.onclick = () => { table.querySelector('tbody').append(...rankRows(runs.slice(SHOWN))); more.remove(); };
     }
-    return h('div', { class: 'mode' }, activity.modes.length > 1 && h('h3', {}, mode), table, more);
-  });
+    return h('div', { class: 'mode' }, label && h('h3', {}, label), table, more);
+  }));
 }
 
 function bossesPage(boards) {
   return h('div', { class: 'boards' }, BOSSES.map(boss => h('section', { class: 'panel board' },
     h('h2', { class: 'with-icon' }, h('span', { class: 'icon' }, h('img', { src: wikiImage(boss.item), alt: '', loading: 'lazy' })), boss.name),
-    soloBoards(boards, boss))));
+    cardBoards(boards, boss))));
 }
 
 function wavesPage(boards) {
   return h('div', { class: 'boards waves' }, WAVES.map(wave => h('section', { class: 'panel board', color: wave.color },
-    h('h2', {}, wave.name), alcove(wave, boards.board(wave, 'Normal', '1').length > 0), soloBoards(boards, wave))));
+    h('h2', {}, wave.name), alcove(wave, boards.board(wave, 'Normal', '1').length > 0), cardBoards(boards, wave))));
 }
 
 // ------------------------------------------------------------ How to submit
@@ -143,9 +144,9 @@ function submitPage() {
     h('section', { class: 'panel' },
       h('h2', {}, 'Submit a PB'),
       h('ol', {},
-        h('li', {}, 'Take a screenshot that shows your time and your RSN. For a raid, show the team size too.'),
+        h('li', {}, 'Take a screenshot that shows your time and your RSN. For a raid, Yama or the Royal Titans, show the team size too.'),
         h('li', {}, 'In the clan Discord, type ', h('code', {}, '/pb raid'), ', ', h('code', {}, '/pb boss'), ' or ', h('code', {}, '/pb waves'), ', and pick which one.'),
-        h('li', {}, 'Fill in the time exactly as the game shows it, such as ', h('code', {}, '14:28.8'), '. For a raid, pick the team size too. For Doom\'s deepest delve, fill in the level instead of a time.'),
+        h('li', {}, 'Fill in the time exactly as the game shows it, such as ', h('code', {}, '14:28.8'), '. For a raid, Yama or the Royal Titans, pick the team size too. For Doom\'s deepest delve, fill in the level instead of a time.'),
         h('li', {}, 'Attach the screenshot. The first time, fill in your RSN too. The bot remembers it after that.')),
       h('p', {}, 'A mod checks the screenshot, and the bot pings you with the result. Approved times show here within a couple of minutes. If yours is rejected, the ping says why, and you can fix it and submit again.')),
     h('section', { class: 'panel' },
@@ -153,8 +154,8 @@ function submitPage() {
       h('ul', {},
         h('li', {}, 'Each raid, mode and team size is its own PB, and so is each boss and wave challenge.'),
         h('li', {}, 'Only your best is kept for each one.'),
-        h('li', {}, 'Everyone in a raid team submits their own time, within a week of each other. Teammates with the same time show as one team.'),
-        RAIDS.map(raid => h('li', {}, `${raid.name}: ${raid.sizes.map(sizeText).join(', ')}.`)),
+        h('li', {}, 'Everyone in a team submits their own time, within a week of each other. Teammates with the same time show as one team.'),
+        ACTIVITIES.filter(a => a.sizes.length > 1).map(raid => h('li', {}, `${raid.name}: ${raid.sizes.map(sizeText).join(', ')}.`)),
         h('li', {}, 'Entry Mode and Practice Mode don\'t count.'))));
 }
 
