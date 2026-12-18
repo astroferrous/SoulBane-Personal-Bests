@@ -1,13 +1,13 @@
 # SoulBane PB Leaderboard
 
-Raid, boss and wave personal bests for the SoulBane OSRS clan. Players submit a time with `/pb` in Discord, a mod checks the screenshot, and approved times show up on the website.
+Raid, wave and boss personal bests for the SoulBane OSRS clan. Players submit a time with `/pb` in Discord, a mod checks the screenshot, and approved times show up on the website.
 
 | Page | What it shows |
 |---|---|
 | **Hall of Fame** | A podium of the three players on the most leaderboards, then everyone's count and 1st, 2nd and 3rd places |
 | **Raids** | The clan records for the four raids, and every approved time ranked by raid, mode and team size |
-| **Bosses** | Every approved time for each boss beside its in-game model, and the deepest delve for Doom of Mokhaiotl |
 | **Waves** | Fortis Colosseum, the Inferno and the Fight Cave |
+| **Bosses** | Every approved time for each boss beside its in-game model, and the deepest delve for Doom of Mokhaiotl |
 | **How to submit** | The steps for players, and what counts |
 
 ## How it works

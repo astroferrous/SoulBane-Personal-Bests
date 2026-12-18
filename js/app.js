@@ -1,11 +1,11 @@
 'use strict';
-// The pages: Hall of Fame, Raids, Bosses, Waves and How to submit.
+// The pages: Hall of Fame, Raids, Waves, Bosses and How to submit.
 
 const TABS = [
   ['hall', 'Hall of Fame', hallPage],
   ['raids', 'Raids', raidsPage],
-  ['bosses', 'Bosses', bossesPage],
   ['waves', 'Waves', wavesPage],
+  ['bosses', 'Bosses', bossesPage],
   ['submit', 'How to submit', submitPage],
 ];
 const $ = selector => document.querySelector(selector);
@@ -62,7 +62,7 @@ function hallPage(boards) {
         h('tbody', {}, players.map(player => h('tr', { class: player.rank <= 3 ? 'top-' + player.rank : null },
           h('td', { class: 'rank' }, String(player.rank)), h('td', { class: 'rsn' }, player.rsn), h('td', { class: 'time' }, String(player.boards)),
           player.places.map(n => h('td', { class: 'place' }, n ? String(n) : '-')))))),
-      h('p', { class: 'small' }, 'Every raid, mode and team size is its own leaderboard, and so is every boss and wave challenge. Ties go to whoever has more 1st places, then 2nds, then 3rds.')));
+      h('p', { class: 'small' }, 'Every raid, mode and team size is its own leaderboard, and so is every wave challenge and boss. Ties go to whoever has more 1st places, then 2nds, then 3rds.')));
 }
 
 // ------------------------------------------------------------ Raids
@@ -201,14 +201,14 @@ function submitPage() {
       h('h2', {}, 'Submit a PB'),
       h('ol', {},
         h('li', {}, 'Take a screenshot that shows your time and your RSN. For a raid, Yama or the Royal Titans, show the team size too.'),
-        h('li', {}, 'In the clan Discord, type ', h('code', {}, '/pb raid'), ', ', h('code', {}, '/pb boss'), ' or ', h('code', {}, '/pb waves'), ', and pick which one.'),
+        h('li', {}, 'In the clan Discord, type ', h('code', {}, '/pb raid'), ', ', h('code', {}, '/pb waves'), ' or ', h('code', {}, '/pb boss'), ', and pick which one.'),
         h('li', {}, 'Fill in the time exactly as the game shows it, such as ', h('code', {}, '14:28.8'), '. For a raid, Yama or the Royal Titans, pick the team size too. For Doom\'s deepest delve, fill in the level instead of a time.'),
         h('li', {}, 'Attach the screenshot. The first time, fill in your RSN too. The bot remembers it after that.')),
       h('p', {}, 'A mod checks the screenshot, and the bot pings you with the result. Approved times show here within a couple of minutes. If yours is rejected, the ping says why, and you can fix it and submit again.')),
     h('section', { class: 'panel' },
       h('h2', {}, 'What counts'),
       h('ul', {},
-        h('li', {}, 'Each raid, mode and team size is its own PB, and so is each boss and wave challenge.'),
+        h('li', {}, 'Each raid, mode and team size is its own PB, and so is each wave challenge and boss.'),
         h('li', {}, 'Only your best is kept for each one.'),
         h('li', {}, 'Everyone in a team submits their own time, within a week of each other. Teammates with the same time show as one team.'),
         ACTIVITIES.filter(a => a.sizes.length > 1).map(raid => h('li', {}, `${raid.name}: ${raid.sizes.map(sizeText).join(', ')}.`)),
