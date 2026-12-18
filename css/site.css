@@ -2,7 +2,7 @@
 @font-face { font-family: "RuneScape"; font-weight: 400; src: url("../assets/fonts/runescape.ttf") format("truetype"); }
 @font-face { font-family: "RuneScape"; font-weight: 700; src: url("../assets/fonts/runescape-bold.ttf") format("truetype"); }
 
-/* An in-game look: beveled stone interface frames and game-colored text, in a dark hall. --raid is each raid's color. */
+/* An in-game look: beveled stone interface frames and game-colored text, over the graveyard drawn by background.js. --raid is each raid's color. */
 :root {
   --stone: #3e3529;
   --stone-dark: #2b241c;
@@ -19,17 +19,13 @@
   --raid: var(--orange);
 }
 * { box-sizing: border-box; }
-html { background: #12100d; }
+html { background: #10122a; }
 body {
   margin: 0; min-height: 100vh; color: var(--white);
   font: 400 19px/1.25 RuneScape, Verdana, sans-serif;
   text-shadow: 1px 1px 0 #000;
-  background:
-    linear-gradient(180deg, #0000 0, #12100d 620px),
-    linear-gradient(#0d0b09 3px, #0000 3px) 0 0 / 100% 24px,
-    linear-gradient(90deg, #0d0b09 3px, #0000 3px) 0 0 / 48px 48px,
-    #1d1915;
 }
+#background { position: fixed; left: 0; top: 0; z-index: -1; image-rendering: pixelated; pointer-events: none; }
 a { color: var(--orange); }
 a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
 h1, h2, h3 { font-weight: 700; margin: 0; line-height: 1.05; }

@@ -94,7 +94,7 @@ const chip = (label, href, on, color) => h('a', { class: 'chip', href, color, 'a
 
 function raidsPage(boards, [raidId, modeId]) {
   const raid = RAIDS.find(r => r.id === raidId);
-  const chips = h('div', { class: 'chips' }, chip('All records', '#raids', !raid), RAIDS.map(r => chip(r.name, raidLink(r, r.modes[0]), r === raid, r.color)));
+  const chips = h('div', { class: 'chips' }, chip('All records', '#raids', !raid, '#ff981f'), RAIDS.map(r => chip(r.name, raidLink(r, r.modes[0]), r === raid, r.color)));
   if (!raid) return h('div', { class: 'raids' }, chips, raidRecords(boards));
   const mode = raid.modes.find(m => slug(m) === modeId) || raid.modes[0];
   const filled = raid.sizes.filter(size => boards.board(raid, mode, size).length);
