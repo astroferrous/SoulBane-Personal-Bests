@@ -119,13 +119,43 @@ th { text-align: left; font-weight: 700; }
 .top-1 .rank, .top-1 .rsn { color: var(--gold); font-weight: 700; }
 .top-2 .rank, .top-2 .rsn { color: var(--silver); font-weight: 700; }
 .top-3 .rank, .top-3 .rsn { color: var(--bronze); font-weight: 700; }
-/* ------------------------------------------------------------ Bosses and Waves */
-.with-icon { display: flex; align-items: center; gap: 10px; }
-.icon { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 34px; }
-.icon img { max-width: 100%; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 #000); }
-.mode + .mode { margin-top: 14px; }
-.mode h3 { font-size: 20px; color: var(--yellow); margin: 4px 6px; }
-.mode .empty { margin: 8px 6px; }
+/* ------------------------------------------------------------ Bosses */
+.log { display: grid; grid-template: "title title" auto "list page" 1fr / 310px minmax(0, 1fr); max-width: 1040px; margin: 0 auto; padding: 3px; }
+.log-title { grid-area: title; padding: 9px 12px 8px; text-align: center; font-size: 25px; color: var(--orange); border-bottom: 2px solid #17130e; box-shadow: 0 1px 0 #5b4f3d; }
+.log-list { grid-area: list; margin: 9px 0 8px 8px; background: #2a241b; border: 2px solid; border-color: #17130e #5b4f3d #5b4f3d #17130e; scrollbar-color: var(--bevel-hi) #17130e; }
+.log-list a { display: flex; justify-content: space-between; gap: 10px; padding: 3px 9px 4px; color: var(--orange); text-decoration: none; white-space: nowrap; }
+.log-list a:nth-child(even) { background: #ffffff0a; }
+.log-list .best { color: var(--muted); }
+.log-list .none { color: #a08a68; }
+.log-list a:hover { color: var(--white); background: #ffffff17; }
+.log-list a[aria-current] { color: var(--white); background: #6a5b43; }
+.log-list a[aria-current] .best { color: var(--yellow); }
+.log-list a:focus-visible { outline-offset: -2px; }
+.log-page { grid-area: page; padding: 9px 10px 12px; }
+.log-page header { display: flex; align-items: center; gap: 14px; padding: 3px 4px 12px; }
+.slot {   /* like an inventory slot */
+  flex: none; display: flex; align-items: center; justify-content: center; width: 76px; height: 76px; background: #2a241b;
+  border: 2px solid; border-color: #17130e #5b4f3d #5b4f3d #17130e;
+}
+.slot img { zoom: 2; max-width: 35px; max-height: 35px; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 #000); }
+.log-page h3 { font-size: 29px; color: var(--orange); margin-bottom: 3px; }
+.log-page header p { margin: 0; color: var(--orange); line-height: 1.15; }
+.log-page header b { color: var(--yellow); }
+.log-page header b.none { color: var(--muted); }
+.log-page header .rsn { color: var(--white); }
+.log-tabs { display: flex; gap: 4px; padding: 0 6px; }
+.log-tabs a {
+  padding: 5px 14px; color: var(--muted); text-decoration: none; background: #2a241b;
+  border: 2px solid; border-color: #5b4f3d #17130e transparent #5b4f3d; border-bottom: 0;
+}
+.log-tabs a:hover { color: var(--white); }
+.log-tabs a[aria-current] { color: var(--yellow); background: var(--stone-light); border-color: var(--bevel-hi) #17130e transparent var(--bevel-hi); }
+.log-page .board { padding: 4px 8px 8px; background: #0000002b; border: 2px solid; border-color: #17130e #5b4f3d #5b4f3d #17130e; }
+.log-page .board tr:last-child td { border-bottom: 0; }
+.unclaimed { margin: 0; padding: 42px 12px; text-align: center; color: var(--muted); background: #0000002b; border: 2px solid; border-color: #17130e #5b4f3d #5b4f3d #17130e; }
+
+/* ------------------------------------------------------------ Waves */
+.waves .empty { margin: 8px 6px; }
 .more { display: block; margin: 10px auto 0; font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; }
 .waves .alcove-holder { margin-bottom: 8px; }
 
@@ -154,4 +184,9 @@ footer { padding: 18px; text-align: center; color: var(--muted); font-size: 16px
   .tabs a { padding: 6px 11px; }
   .board { padding: 10px; }
   .board .date { width: auto; }
+}
+@media (max-width: 760px) {   /* the list goes above the times, and scrolls */
+  .log { grid-template: "title" auto "list" auto "page" auto / minmax(0, 1fr); }
+  .log-list { margin-right: 8px; max-height: 236px; overflow-y: auto; }
+  .log-list a { padding-block: 6px; }
 }

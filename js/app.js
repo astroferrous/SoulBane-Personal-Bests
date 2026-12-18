@@ -109,33 +109,70 @@ function raidsPage(boards, [raidId, modeId]) {
     filled.length > 0 && open.length > 0 && h('p', { class: 'open-sizes' }, 'No times yet: ' + open.map(sizeText).join(', ')));
 }
 
-// ------------------------------------------------------------ Bosses and Waves
-const SHOWN = 5;   // runs shown on a card before "Show all"
+// ------------------------------------------------------------ Bosses
+// Laid out like the in-game Collection Log: every boss in a list on the left, and the chosen one's times on the right.
+// The address holds the choice, such as #bosses/duke-sucellus/awakened, so a boss can be linked to.
+const address = name => name.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-');
+const byName = (a, b) => a.name.replace(/^The /, '').localeCompare(b.name.replace(/^The /, ''));
+const bossList = [...BOSSES].sort(byName);
 
-// A card's rankings, one table for each mode and team size.
-function cardBoards(boards, activity) {
-  return activity.modes.flatMap(mode => activity.sizes.map(size => {
-    const runs = boards.board(activity, mode, size);
-    const label = [activity.modes.length > 1 && mode, activity.sizes.length > 1 && sizeText(size)].filter(Boolean).join(', ');
-    const table = runs.length ? rankTable(runs.slice(0, SHOWN)) : h('p', { class: 'empty' }, 'No times yet.');
-    let more = null;
-    if (runs.length > SHOWN) {
-      more = h('button', { class: 'chip more', type: 'button' }, `Show all ${runs.length}`);
-      more.onclick = () => { table.querySelector('tbody').append(...rankRows(runs.slice(SHOWN))); more.remove(); };
-    }
-    return h('div', { class: 'mode' }, label && h('h3', {}, label), table, more);
+// A boss's leaderboards: one for each mode and team size.
+const bossTabs = (boards, boss) => boss.modes.flatMap(mode => boss.sizes.map(size => ({
+  label: [boss.modes.length > 1 && mode, boss.sizes.length > 1 && sizeText(size)].filter(Boolean).join(', '),
+  runs: boards.board(boss, mode, size),
+})));
+
+function bossesPage(boards, [bossId, tabId]) {
+  const boss = bossList.find(b => address(b.name) === bossId) || bossList[0];
+  const tabs = bossTabs(boards, boss), tab = tabs.find(t => address(t.label) === tabId) || tabs[0];
+  const link = (b, t) => '#bosses/' + address(b.name) + (t ? '/' + address(t.label) : '');
+  const list = h('nav', { class: 'log-list', 'aria-label': 'Bosses' }, bossList.map(b => {
+    const best = bossTabs(boards, b)[0].runs[0];
+    return h('a', { href: link(b), 'aria-current': b === boss ? 'true' : null, class: best ? null : 'none' },
+      h('span', {}, b.name), h('span', { class: 'best' }, best ? best.time : '-'));
   }));
+  // Picking a boss redraws the page, so put the keyboard focus and the list's scroll back once it's showing (the list scrolls
+  // on a phone). Coming from another page or a link, scroll the list to the boss instead.
+  const scroll = document.querySelector('.log-list')?.scrollTop;
+  const focused = document.activeElement?.closest?.('.log-list, .log-tabs')?.className;
+  queueMicrotask(() => {
+    list.scrollTop = scroll ?? list.querySelector('[aria-current]').offsetTop - list.offsetTop - 70;
+    if (focused) document.querySelector(`.${focused} [aria-current]`)?.focus({ preventScroll: true });
+  });
+  const record = holders(tab.runs);
+  return h('section', { class: 'panel log' },
+    h('h2', { class: 'log-title' }, 'Boss Personal Bests'),
+    list,
+    h('div', { class: 'log-page' },
+      h('header', {},
+        h('span', { class: 'slot' }, h('img', { src: wikiImage(boss.item), alt: '' })),
+        h('div', {},
+          h('h3', {}, boss.name),
+          h('p', {}, 'Clan record: ', record.length ? [h('b', {}, record[0].time), ' by ', names(record)] : h('b', { class: 'none' }, 'Unclaimed')),
+          h('p', {}, 'Submitted: ', h('b', {}, String(tab.runs.length))))),
+      tabs.length > 1 && h('nav', { class: 'log-tabs', 'aria-label': 'Leaderboards for ' + boss.name },
+        tabs.map(t => h('a', { href: link(boss, t), 'aria-current': t === tab ? 'true' : null }, t.label))),
+      tab.runs.length ? h('div', { class: 'board' }, rankTable(tab.runs))
+        : h('p', { class: 'unclaimed' }, 'No times yet. ', h('a', { href: '#submit' }, 'Submit the first one.'))));
 }
 
-function bossesPage(boards) {
-  return h('div', { class: 'boards' }, BOSSES.map(boss => h('section', { class: 'panel board' },
-    h('h2', { class: 'with-icon' }, h('span', { class: 'icon' }, h('img', { src: wikiImage(boss.item), alt: '', loading: 'lazy' })), boss.name),
-    cardBoards(boards, boss))));
+// ------------------------------------------------------------ Waves
+const SHOWN = 5;   // runs shown on a card before "Show all"
+
+function waveTable(runs) {
+  if (!runs.length) return h('p', { class: 'empty' }, 'No times yet.');
+  const table = rankTable(runs.slice(0, SHOWN));
+  if (runs.length <= SHOWN) return table;
+  const more = h('button', { class: 'chip more', type: 'button' }, `Show all ${runs.length}`);
+  more.onclick = () => { table.querySelector('tbody').append(...rankRows(runs.slice(SHOWN))); more.remove(); };
+  return [table, more];
 }
 
 function wavesPage(boards) {
-  return h('div', { class: 'boards waves' }, WAVES.map(wave => h('section', { class: 'panel board', color: wave.color },
-    h('h2', {}, wave.name), alcove(wave, boards.board(wave, 'Normal', '1').length > 0), cardBoards(boards, wave))));
+  return h('div', { class: 'boards waves' }, WAVES.map(wave => {
+    const runs = boards.board(wave, 'Normal', '1');
+    return h('section', { class: 'panel board', color: wave.color }, h('h2', {}, wave.name), alcove(wave, runs.length > 0), waveTable(runs));
+  }));
 }
 
 // ------------------------------------------------------------ How to submit
