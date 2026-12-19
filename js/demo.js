@@ -16,6 +16,7 @@ Theatre of Blood|Normal|3|Kiwi Sauce+Velvet Moth+Tanky Tim 21:30.0, Purp Hunter+
 Theatre of Blood|Normal|4|Kiwi Sauce+Lord Dunk+Mr Mantis+Zaros Kid 18:22.2
 Theatre of Blood|Normal|5|Kiwi Sauce+Velvet Moth+Lord Dunk+Mr Mantis+Tanky Tim 16:19.8, Zaros Kid+Rngesus Pls+Purp Hunter+Dmg Taker+Iron Fenrir 17:55.2
 Theatre of Blood|Hard Mode|3|Lord Dunk+Mr Mantis+Velvet Moth 27:03.6
+Theatre of Blood|Hard Mode|4|Zaros Kid+Rngesus Pls+Purp Hunter+Tanky Tim 24:31.2
 Theatre of Blood|Hard Mode|5|Kiwi Sauce+Velvet Moth+Lord Dunk+Mr Mantis+Zaros Kid 22:46.2
 Tombs of Amascut|Normal|1|Purp Hunter 23:12.6, Iron Fenrir 26:41.4, Dmg Taker 29:05.4
 Tombs of Amascut|Normal|2|Tanky Tim+Rngesus Pls 20:33.0
